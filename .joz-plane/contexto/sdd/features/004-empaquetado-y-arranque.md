@@ -1,7 +1,7 @@
 # Feature 004 — Empaquetado y arranque
 
 > Estado: **redactada** (paso 004). Se aprueba junto con el SDD antes de implementar.
-> Requisitos: RF-013, RF-015, RF-019, RF-020, RNF-TAMANO, RNF-RAM, RNF-PLATAFORMA · acciones A12 · límites L1, L2, L4, L7, L10 · decisiones D12, D16, D19.
+> Requisitos: RF-013, RF-015, RF-019, RF-020, RF-021, RNF-TAMANO, RNF-RAM, RNF-PLATAFORMA, RNF-ESTRUCTURA · acciones A12 · límites L1, L2, L4, L7, L10 · decisiones D12, D16, D19.
 > SDD: §10 (empaquetado y ejecución en pc), §11 (PT-11 a PT-18), R-03, R-06, R-07, R-11.
 > Entorno de build y prueba: nodo **pc**, Windows 11 x64. El código se documenta y versiona en **hp**.
 

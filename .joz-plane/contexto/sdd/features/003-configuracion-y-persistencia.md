@@ -1,15 +1,15 @@
 # Feature 003 — Configuración y persistencia
 
 > Estado: **redactada** (paso 004). Se aprueba junto con el SDD antes de implementar.
-> Requisitos: RF-008, RF-009, RF-010, RF-011, RF-017, RF-018, RNF-TEMA, RNF-ACCESIBILIDAD · acciones A7, A8, A11 · límite L6 · decisiones D9, D14, D18, D19.
+> Requisitos: RF-008, RF-009, RF-010, RF-011, RF-017, RF-018, RNF-TEMA, RNF-ACCESIBILIDAD · acciones A7, A8, A11 · límite L6 · decisiones D6, D8, D9, D14, D18.
 > SDD: §6 (RNF-TEMA), §7 (modelo de datos), §8.2 (panel), §11 (PT-07 a PT-10, PT-14).
 > Entorno de prueba: nodo **pc**, Windows 11 x64.
 
 ## Objetivo
 
-Que Jorge ajuste al conejo **una vez** y no lo vuelva a ajustar: un panel **⋮** en tema oscuro con los
-siete controles (tamaño, ritmo, opacidad, siempre encima, arranque con Windows, recordar posición,
-centrar) más «Salir», donde cada cambio se ve en vivo y queda escrito en
+Que Jorge ajuste al conejo **una vez** y no lo vuelva a ajustar: un panel **⋮** en tema oscuro con
+**seis ajustes** (tamaño, ritmo, opacidad, siempre encima, arranque con Windows, recordar posición) y
+**dos acciones** («Centrar ahora» y «Salir»), donde cada cambio se ve en vivo y queda escrito en
 `%APPDATA%\BugsBunnyPet\config.json` de forma atómica. Si el archivo se corrompe o se edita a mano, la
 app no se cuelga: arranca con valores por defecto, guarda copia del archivo malo y sigue.
 
@@ -30,7 +30,7 @@ app no se cuelga: arranca con valores por defecto, guarda copia del archivo malo
 1. Jorge hace clic en el **⋮** del personaje (o clic corto sobre el cuerpo, ficha 001) o el icono de
    bandeja.
 2. El panel se ancla junto al personaje (propuesta: 280 px de ancho), se abre en tema oscuro y toma el
-   foco del teclado. Los siete controles se ven sin scroll a 100 % de escala.
+   foco del teclado. Los ocho controles (6 ajustes + 2 acciones) se ven sin scroll a 100 % de escala.
 3. El panel muestra los valores vigentes, no los de fábrica: se hidrata con `get_config`.
 
 **B. Cambiar un valor**
@@ -132,7 +132,7 @@ Medidor único `tools\medir.ps1` (ficha 001). Los criterios sobre el JSON se lee
 |---|---|---|---|
 | **CA-003-01** | Todos los controles del panel presentes | `tools\medir.ps1 -Que panel -Ventana BugsBunnyPet` | Salida con los 8 controles esperados: `tamano, ritmo, opacidad, siempre_encima, arranque, recordar, centrar, salir` → `faltan=0` |
 | **CA-003-02** | El JSON se crea al primer arranque | `Test-Path "$env:APPDATA\BugsBunnyPet\config.json"` | `True`, y el objeto tiene las 8 claves de §7 |
-| **CA-003-03** | Cada cambio se persiste | Cambiar cada control; `$c = Get-Content "$env:APPDATA\BugsBunnyPet\config.json" \| ConvertFrom-Json; $c.tamano` | El valor en disco == el valor mostrado, para los 7 controles |
+| **CA-003-03** | Cada cambio se persiste | Cambiar cada control; `$c = Get-Content "$env:APPDATA\BugsBunnyPet\config.json" \| ConvertFrom-Json; $c.tamano` | El valor en disco == el valor mostrado, para los 6 ajustes que se guardan (las 2 acciones, Centrar y Salir, no son campos del JSON; «Centrar ahora» altera `posicion`) |
 | **CA-003-04** | Escritura atómica (nunca JSON a medias) | `tools\medir.ps1 -Que atomico -Segundos 30` (lee el JSON en bucle mientras se mueven sliders) | Cero lecturas con JSON inválido; cero `config.json.tmp` huérfanos al final |
 | **CA-003-05** | JSON corrupto se respalda y se recupera | `Set-Content "$env:APPDATA\BugsBunnyPet\config.json" "basura{"` → reabrir → `Get-ChildItem "$env:APPDATA\BugsBunnyPet\config.json.bak-*"` | Existe ≥ 1 `.bak-*`; el JSON nuevo es válido con defaults; la app abrió |
 | **CA-003-06** | Un campo fuera de rango se recorta | Poner `"tamano": 9999`, reabrir, leer el JSON | En disco y en pantalla `320` |

@@ -159,6 +159,10 @@ Cada ficha lleva las mismas secciones: objetivo · actores · flujo principal ·
 
 ## Huecos detectados en esta pasada
 
+> **Cerrado en el paso 005:** cada hueco de esta lista tiene su destino en el SDD §13 (tabla frase →
+> dónde se cubre) y el registro de contradicciones y frases sin destino está en §13.11. Esta lista se deja
+> como estaba para conservar el rastro de lo que se detectó al desglosar.
+
 - El texto bruto **no dice** el nombre comercial de la app ni la carpeta de `%APPDATA%` (D6).
 - **No dice** qué pasa con el conejo en multi-monitor (D7), ni los rangos de tamaño y opacidad (D8, D9).
 - Sí dice que se arrastra y se recuerda la posición, pero **no** cómo se distingue arrastrar de abrir el ⋮ (D10).

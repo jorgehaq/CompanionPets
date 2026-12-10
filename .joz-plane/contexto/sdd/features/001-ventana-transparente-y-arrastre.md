@@ -1,7 +1,7 @@
 # Feature 001 — Ventana transparente y arrastre
 
 > Estado: **redactada** (paso 004). Se aprueba junto con el SDD antes de implementar.
-> Requisitos: RF-005, RF-006, RF-007 (entrada), RF-012, RF-014, RF-016, RF-019 · acciones A5, A6, A9, A10, A11, A13 · límite L8.
+> Requisitos: RF-005, RF-006, RF-007 (entrada), RF-012, RF-014, RF-016, RF-019, RF-022 · acciones A5, A6, A9, A10, A11, A13 · límite L8 · decisiones D10, D20, D21, D22.
 > SDD: §7 (`posicion`), §8.1, §9 (ventana), §11 (PT-01, PT-02, PT-03, PT-16).
 > Entorno de prueba: nodo **pc**, Windows 11 x64.
 
@@ -75,7 +75,7 @@ el panel **⋮**.
 | B-07 | Transparencia negra o borde fantasma (drivers) | Plan B documentado en el SDD (R-01): recorte por región o color clave. No se da por bueno el stack hasta que PT-01 pase en pc |
 | B-08 | App a pantalla completa exclusiva (juego, vídeo) | «Siempre encima» puede perder; es límite del SO (L8), no un fallo. Se documenta |
 | B-09 | Arrastre con el panel abierto | El panel se mueve con el personaje o se cierra; nunca queda flotando lejos de él |
-| B-10 | El personaje queda fuera de pantalla y la bandeja no está disponible | El panel se abre por atajo de teclado de emergencia (`Ctrl+Alt+B`); se documenta en el README |
+| B-10 | El personaje queda fuera de pantalla y la bandeja no está disponible | El panel se abre por atajo de teclado de emergencia (`Ctrl+Alt+B`); **propuesta abierta en D21**, no decidida: si Jorge la descarta, esta fila y PT-001-11 se reducen a la bandeja |
 | B-11 | Se arrastra durante la animación de zanahoria | El arrastre manda: no hay saltos por el cambio de frame |
 
 ## Criterios de aceptación verificables
@@ -98,7 +98,7 @@ El nombre de app usado es `BugsBunnyPet` (D6, por confirmar).
 | **CA-001-09** | Posición inválida se corrige al arrancar | Escribir `posicion.x=99999`, arrancar, `tools\medir.ps1 -Que dentro-pantalla -Ventana BugsBunnyPet` | Salida `SI`; el JSON reescrito ya trae el centro |
 | **CA-001-10** | Una sola instancia | Lanzar el `.exe` dos veces; `(Get-Process -Name BugsBunnyPet).Count` | Devuelve `1` |
 | **CA-001-11** | El ⋮ abre el panel en < 200 ms | `tools\medir.ps1 -Que latencia-panel -Ventana BugsBunnyPet` | Latencia medida < 200 ms |
-| **CA-001-12** | No roba el foco al arrancar | Con Notepad en primer plano, arrancar la app, `tools\medir.ps1 -Que foco` | Proceso con el foco == `notepad`, no la app |
+| **CA-001-12** | No roba el foco al arrancar (RF-022) | Con Notepad en primer plano, arrancar la app, `tools\medir.ps1 -Que foco` | Proceso con el foco == `notepad`, no la app |
 | **CA-001-13** | Los píxeles transparentes dejan pasar el clic | `tools\medir.ps1 -Que clic-fondo -Ventana BugsBunnyPet` (clic en esquina transparente) | El clic llega a la ventana de detrás; la mascota no abre el panel |
 
 Un criterio sin comando corrido queda **sin verificar**; nunca «verde» por lo que diga otro documento.
@@ -125,6 +125,7 @@ Todas en **pc**. «Comando» = se lee la salida; «Manual» = se observa.
 ## Pendientes que bloquean
 
 - **D6** nombre de app y carpeta de `%APPDATA%`: `BugsBunnyPet` es marcador hasta que Jorge lo fije.
-- **D10** umbrales de clic (≤ 4 px, ≤ 250 ms): propuesta; se ajustan al primer uso real.
+- **D22** umbrales de clic (≤ 4 px, ≤ 250 ms): propuesta; se ajustan al primer uso real.
+- **D20** detalle de la bandeja (qué ofrece además de abrir el panel, e icono).
+- **D21** atajo de emergencia `Ctrl+Alt+B` (B-10): propuesta, no decidida todavía.
 - **D15** comandos exactos de verificación en pc: `tools\medir.ps1` sustituye la lista cuando exista.
-- Atajo de emergencia `Ctrl+Alt+B` (B-10): propuesta, no decidida todavía.

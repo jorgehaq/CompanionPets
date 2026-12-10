@@ -1,6 +1,6 @@
 # SDD — Mascota de escritorio Bugs Bunny (Windows 11)
 
-> Estado: **redactado** (paso 003). Se ajusta con Jorge y se aprueba antes de implementar.
+> Estado: **redactado y trazado** (pasos 003 y 005). Se ajusta con Jorge y se aprueba antes de implementar.
 > Fuente: `.joz-plane/contexto/002-requerimiento-desglosado.md` (actores A1–A13, límites L1–L12, dudas D1–D15)
 > y `.joz-plane/contexto/001-decisiones-del-proyecto.md`.
 > Alcance de la entrega: **solo especificación**. Ninguna sección de este documento implica código escrito.
@@ -16,6 +16,9 @@ posición y salir) cuyos valores se guardan en un JSON en `%APPDATA%`.
 - **Stack:** Tauri (frontend web + cascarón Rust), ejecutable de 5–10 MB (§9).
 - **Animación:** sprite sheet PNG con fondo transparente y temporizadores aleatorios (§9, ficha 002).
 - **Salidas de esta fase:** este SDD + 4 fichas de feature + criterios de aceptación verificables.
+- **Esta entrega es solo documentación (L9):** no se escribe código de la app, no se crea el proyecto
+  Tauri y no se generan sprites. Lo que se entrega es la especificación, las fichas y sus criterios; la
+  implementación empieza cuando Jorge apruebe.
 - **Qué no es:** ni red, ni cuentas, ni nube, ni IA conversacional, ni más personajes (§3.2).
 - **Quién lo implementa y lo prueba:** el nodo **pc** (Windows 11). El SDD se escribe en **hp** (§10).
 
@@ -48,7 +51,7 @@ aviso, se come rápido y desaparece.
 - Animación del personaje: pose base, respiración/balanceo, parpadeo 3–7 s y zanahoria 20–60 s, con un
   control único de ritmo.
 - Menú **⋮** y panel de configuración en tema oscuro con contraste medido.
-- Persistencia en `%APPDATA%\<app>\config.json` con validación, valores por defecto y recuperación ante
+- Persistencia en `%APPDATA%\BugsBunnyPet\config.json` con validación, valores por defecto y recuperación ante
   archivo corrupto.
 - Arranque con Windows conmutable desde el panel (activar y desactivar).
 - Salida limpia: «Salir» y `Alt+F4` cierran el proceso entero, sin zombis.
@@ -62,7 +65,8 @@ aviso, se come rápido y desaparece.
 - **Más personajes, pieles, editor de sprites o tienda.** Un personaje, un set de sprites.
 - **IA conversacional o reactiva:** el conejo no responde al escritorio, ni a clics externos, ni a la hora,
   ni a notificaciones. No hay diálogos ni burbujas de texto.
-- **Red, cuentas, nube, sincronización, telemetría, actualizaciones automáticas.** Cero peticiones salientes.
+- **Red, cuentas, nube, sincronización, telemetría, actualizaciones automáticas.** Cero peticiones salientes,
+  y eso es criterio verificable: RF-021 (ficha 004, CA-004-13).
 - **Backend, app móvil, versión web publicada.**
 - **Temas claros, i18n o selector de idioma.** Interfaz solo en español.
 - **Multi-monitor «avanzado»:** se guarda el monitor de la posición, no hay gestión de escritorios virtuales,
@@ -100,15 +104,15 @@ comando o manual está en §11.
 
 | ID | Requisito | Criterio de aceptación |
 |---|---|---|
-| **RF-001** | Pose base: cuerpo entero con brazos cruzados y cara de aburrimiento, mirando al frente. | Al arrancar, el personaje se ve completo, sin recortes, con los brazos cruzados; es la imagen por defecto más del 90 % del tiempo. |
-| **RF-002** | Micro-animación de respiración/balanceo de pocos píxeles (±1–2 px), en bucle continuo. | Mirando fijamente 10 s se percibe movimiento sutil; el personaje no se desplaza de su sitio ni cambia de tamaño. |
+| **RF-001** | Pose base: cuerpo entero con brazos cruzados y cara de aburrimiento, mirando al frente. | Al arrancar, el personaje se ve completo, sin recortes, con los brazos cruzados; es la imagen por defecto más del 90 % del tiempo, medido sobre el log de animación (ficha 002, CA-002-01). |
+| **RF-002** | Micro-animación de respiración/balanceo de pocos píxeles (±1–2 px), en bucle continuo. Se desactiva si el SO tiene «reducir animaciones» activado; el parpadeo y la zanahoria se mantienen (ficha 002, B-06). | Mirando fijamente 10 s se percibe movimiento sutil; el personaje no se desplaza de su sitio ni cambia de tamaño. Con «reducir animaciones» del SO activo, no hay balanceo y el personaje sigue visible. |
 | **RF-003** | Parpadeo: cada **3–7 s** (intervalo aleatorio dentro del rango), párpado cerrado ~120 ms. | En 60 s de observación se cuentan entre 8 y 20 parpadeos y ninguno con el ojo cerrado más de ~200 ms. |
 | **RF-004** | Zanahoria: cada **20–60 s** (aleatorio) saca una zanahoria y la mastica **1–2 s**; después vuelve a la pose base. | En 3 min se cuentan entre 3 y 9 eventos de zanahoria; cada uno dura 1–2 s y termina en la pose base. |
 | **RF-005** | Arrastre: clic izquierdo sostenido sobre el cuerpo mueve la ventana; al soltar, se queda donde está. | Arrastrar desde el cuerpo a otra esquina mueve la ventana con el cursor; no hay salto ni desplazamiento relativo. |
-| **RF-006** | Memoria de posición: al cerrar y reabrir, aparece en la misma posición (x, y y monitor). | Mover a una zona distinta, cerrar, reabrir → aparece en las mismas coordenadas (±0 px). |
-| **RF-007** | Menú **⋮**: botón visible en el personaje que abre el panel de configuración; también accesible si el personaje quedó fuera de pantalla (respaldo en bandeja). | El clic en ⋮ abre el panel en menos de 200 ms; con el personaje fuera de la vista, el panel sigue siendo alcanzable. |
-| **RF-008** | Panel de configuración con **todos** estos controles: tamaño, ritmo, opacidad, siempre encima, arranque con Windows, posición (recordar / centrar) y salir. | El panel muestra los siete controles; ninguno falta ni está deshabilitado sin explicación. |
-| **RF-009** | Tamaño: escala el personaje entre un mínimo y un máximo, con pasos discretos; afecta al tamaño de la ventana, no a la calidad del sprite. | Mover el control cambia el alto del personaje en vivo, sin deformarlo ni pixelarlo en los valores válidos (rango exacto: **por confirmar**, D8). |
+| **RF-006** | Memoria de posición: con «Recordar posición» activo (valor por defecto), al cerrar y reabrir aparece en la misma posición (x, y y monitor). Con la opción apagada manda RF-014. | Mover a una zona distinta, cerrar, reabrir → aparece en las mismas coordenadas (±0 px). |
+| **RF-007** | Menú **⋮**: botón en la esquina superior del personaje (visible al pasar el ratón y siempre con el panel abierto) que abre el panel; un clic corto sobre el cuerpo del conejo también lo abre (§8.1, D10). Si el personaje quedó fuera de pantalla, el panel sigue accesible por la bandeja del sistema (D3; detalle de bandeja, D20). | El clic en ⋮ abre el panel en menos de 200 ms; con el personaje fuera de la vista, el panel sigue siendo alcanzable. |
+| **RF-008** | Panel de configuración con **los seis ajustes** —tamaño, ritmo, opacidad, siempre encima, arranque con Windows, recordar posición— y **las dos acciones** —«Centrar ahora» y «Salir»—: ocho controles en total. | El panel muestra los ocho controles; ninguno falta ni está deshabilitado sin explicación. |
+| **RF-009** | Tamaño: escala el personaje entre un mínimo y un máximo, con pasos discretos; afecta al tamaño de la ventana, no a la calidad del sprite. | Mover el control cambia el alto del personaje en vivo, sin deformarlo ni pixelarlo en los valores válidos (rango propuesto `80–320` px, paso 20; **por confirmar**, D8). |
 | **RF-010** | Ritmo: **un solo** control (lento / normal / rápido) que escala los rangos de parpadeo y de zanahoria a la vez. | En «rápido» aumentan ambos eventos; en «lento» bajan ambos; el control no desincroniza los valores del rango (§7 `ritmo`). |
 | **RF-011** | Opacidad: ajusta la del personaje entre un mínimo útil y 1,0, sin afectar al panel (que siempre es opaco). | Bajar el control hace translúcido al conejo; el panel abierto conserva su opacidad y su legibilidad. |
 | **RF-012** | Siempre encima: conmutable. Encendido por defecto. | Con la opción activa, la mascota queda por encima de navegador y editor al solaparse; al apagarla, queda detrás. |
@@ -116,10 +120,12 @@ comando o manual está en §11.
 | **RF-014** | Posición: «recordar posición» activo = vuelve donde estaba; desactivado = se centra en el monitor principal. | Con la opción apagada, cada arranque la coloca en el centro; con ella encendida, en las coordenadas guardadas. |
 | **RF-015** | Salir: cierra la app y su proceso, sin diálogo de confirmación. `Alt+F4` hace lo mismo. | Tras «Salir», el proceso no aparece en el Administrador de tareas y no queda icono en la bandeja. |
 | **RF-016** | Ventana transparente, sin bordes, sin barra de título, sin sombra del SO. | El escritorio y las ventanas de detrás se ven a través del área vacía; no hay marco, ni esquinas redondeadas del SO, ni sombra. |
-| **RF-017** | Persistencia: toda la configuración y la posición se guardan en `%APPDATA%\<app>\config.json` y se releen al arrancar. | Cambiar cualquier opción, cerrar, reabrir → el valor se mantiene y el JSON en disco lo refleja (§7). |
+| **RF-017** | Persistencia: toda la configuración y la posición se guardan en `%APPDATA%\BugsBunnyPet\config.json` y se releen al arrancar. | Cambiar cualquier opción, cerrar, reabrir → el valor se mantiene y el JSON en disco lo refleja (§7). |
 | **RF-018** | Recuperación: si el JSON está corrupto, ilegible o con valores fuera de rango, la app arranca con valores por defecto, deja copia del archivo malo y sigue funcionando. | Corromper el JSON a mano → reabrir → aparece con valores por defecto, sin error visible y con el respaldo creado. |
-| **RF-019** | Una sola instancia: si la app ya corre, un segundo lanzamiento no crea otra mascota (lleva el foco a la existente). | Lanzar dos veces → sigue habiendo un solo proceso y un solo conejo. |
-| **RF-020** | Sin escritura en el directorio de instalación: todos los datos de usuario van a `%APPDATA%`; la app no requiere permisos de administrador. | Ejecutada por un usuario estándar funciona completa; no pide UAC ni escribe en `Program Files` (por confirmar en la práctica, §11). |
+| **RF-019** | Una sola instancia: si la app ya corre, un segundo lanzamiento no crea otra mascota; la ventana existente se trae al frente **sin robar el foco** (ficha 001, B-06). | Lanzar dos veces → sigue habiendo un solo proceso y un solo conejo. |
+| **RF-020** | Sin escritura en el directorio de instalación: todos los datos de usuario van a `%APPDATA%`; la app no requiere permisos de administrador. | Ejecutada por un usuario estándar funciona completa; no pide UAC ni escribe en `Program Files` (verificación manual, ficha 004 CA-004-09). |
+| **RF-021** | Cero red: el proceso no abre conexiones salientes (ni telemetría, ni comprobación de actualizaciones, ni fuentes remotas). | `tools\medir.ps1 -Que red -Minutos 5` → cero conexiones salientes del proceso (ficha 004, CA-004-13). |
+| **RF-022** | No roba el foco: al arrancar, la ventana aparece sin activarse y el teclado se queda donde Jorge estaba escribiendo. El panel sí toma el foco al abrirse. | Con el Bloc de notas en primer plano, arrancar la app: el proceso con el foco sigue siendo el Bloc de notas (ficha 001, CA-001-12). |
 
 ## 6. Requisitos no funcionales
 
@@ -175,7 +181,7 @@ El panel se maneja con teclado: `Tab` recorre los controles en orden lógico, el
 2 px con `--acento` o `--borde-control`), `Esc` cierra el panel y devuelve el foco al personaje. Todo control
 tiene etiqueta textual (no solo icono).
 
-## 7. Modelo de datos — `%APPDATA%\<app>\config.json`
+## 7. Modelo de datos — `%APPDATA%\BugsBunnyPet\config.json`
 
 Un único archivo. Sin base de datos, sin telemetría, sin red. **Nombre exacto de la carpeta: por confirmar**
 (D6); en este documento se usa `BugsBunnyPet` como marcador.
@@ -209,7 +215,7 @@ Un único archivo. Sin base de datos, sin telemetría, sin red. **Nombre exacto 
 
 - Escritura **atómica**: se escribe `config.json.tmp` y se renombra sobre el definitivo (nunca un JSON a medias).
 - Se escribe al cambiar cualquier valor en el panel y al soltar el arrastre; no se escribe en cada frame.
-- Campos desconocidos se conservan al reescribir (tolerancia a versiones futuras) o se descartan: **(por confirmar)**.
+- Campos desconocidos se conservan al reescribir (tolerancia a versiones futuras) o se descartan: **(por confirmar, D18)**. Mientras D18 no se cierre, la implementación conserva.
 - **Archivo corrupto:** no se borra. Se renombra a `config.json.bak-<timestamp>`, se generan valores por
   defecto y se sigue (RF-018).
 - **Sin permisos de escritura en `%APPDATA%`:** la app funciona en memoria durante esa sesión y avisa una vez
@@ -223,10 +229,13 @@ Un único archivo. Sin base de datos, sin telemetría, sin red. **Nombre exacto 
 - Superficie del tamaño del sprite escalado (ancho proporcional al alto), **fondo transparente**.
 - Toda la silueta del conejo es **zona de arrastre** (D10).
 - **Clic vs. arrastre:** si el botón se suelta con ≤ 4 px de desplazamiento y en ≤ 250 ms, se considera clic
-  (y abre el panel); si se mueve más, es arrastre. Umbrales a confirmar en la práctica.
-- **⋮** en la esquina superior derecha del personaje: visible al pasar el ratón por encima y también con el
-  panel abierto. Con el personaje fuera de pantalla, el panel sigue accesible por la **bandeja del sistema**
-  (D3; implementación de bandeja: por confirmar).
+  y abre el panel; si se mueve más, es arrastre. Umbrales a confirmar en la práctica.
+- **⋮** en la esquina superior derecha del personaje: visible al pasar el ratón por encima y siempre con el
+  panel abierto. Abre el panel igual que el clic corto.
+- **Con el personaje fuera de pantalla**, el panel se alcanza por la **bandeja del sistema** (D3; detalle
+  de la bandeja, por confirmar, D20) y, como último recurso, por el atajo `Ctrl+Alt+B` (propuesta, D21).
+- El clic sobre un píxel **transparente** del PNG no captura: pasa a la ventana de detrás. Consecuencia:
+  solo el cuerpo del conejo y el ⋮ son interactivos; el resto de la ventana es invisible a los clics.
 - No hay barra de título, ni botón de cerrar, ni menú contextual del sistema.
 
 ### 8.2 Panel de configuración
@@ -290,6 +299,7 @@ proceso en reposo no arrastra un Chromium completo.
 | `animacion` | Temporizadores de parpadeo/zanahoria/respiración y cambio de frame | Web |
 | `panel` | Panel ⋮: controles, estados, foco, tema | Web |
 | `estilos` | Tokens del tema oscuro (§6 RNF-TEMA) | Web |
+| `bandeja` | Icono en la bandeja del sistema y atajo de emergencia: recuperar el panel si el personaje quedó fuera de pantalla (RF-007, D20, D21) | Rust |
 
 **Animación (decisión).** Un **sprite sheet PNG** con fondo transparente (poses: base, parpadeo, zanahoria,
 respiración) animado con CSS `steps()` y disparado por temporizadores aleatorios. Alternativas descartadas:
@@ -314,12 +324,14 @@ procesos y confunde qué ventana manda en la configuración.
   (viene con Windows 11). Versiones exactas: **(por confirmar al iniciar la implementación)**.
 - **Build de release:** `npm run tauri build` → salidas en `src-tauri\target\release\` (`.exe`) y el
   instalador `.msi`/NSIS en `src-tauri\target\release\bundle\`.
-- **Instalación:** por usuario, sin administrador (RF-020); datos en `%APPDATA%\<app>\`.
+- **Instalación:** por usuario, sin administrador (RF-020); datos en `%APPDATA%\BugsBunnyPet\`.
 - **Firma:** ninguna. Windows SmartScreen puede avisar la primera ejecución, y el antivirus puede marcar un
   binario recién compilado (L7, §12 R-03).
 - **Arranque con Windows:** se activa desde el panel (RF-013) usando el mecanismo de arranque de Tauri. Mecanismo
   concreto (clave `Run` del registro o tarea programada): **(por confirmar, D12)**, con la condición de que
   desactivarlo **revierta** la entrada.
+- **Desinstalación:** se quita el programa y la entrada de arranque; el JSON de `%APPDATA%` **se conserva**
+  (es configuración del usuario, no del instalador) y se dice en el README (ficha 004 CA-004-14, PT-22).
 - **Instancia de producción:** es una app de escritorio local, no un servicio. No hay `docker compose`, ni
   puertos, ni `tailscale serve`.
 
@@ -332,7 +344,7 @@ comando cuya salida se lee. Ninguna prueba está en verde hasta que se corre y s
 |---|---|---|---|
 | PT-01 | Transparencia, sin bordes, sin sombra | Manual | Abrir con una ventana detrás; ver el escritorio a través del área vacía |
 | PT-02 | Siempre encima | Manual | Solapar el navegador con la mascota, con la opción on y off |
-| PT-03 | Arrastre y memoria de posición | Manual + Comando | Mover, cerrar, reabrir; leer `%APPDATA%` con `Get-Content "$env:APPDATA\<app>\config.json"` |
+| PT-03 | Arrastre y memoria de posición | Manual + Comando | Mover, cerrar, reabrir; leer `%APPDATA%` con `Get-Content "$env:APPDATA\BugsBunnyPet\config.json"` |
 | PT-04 | Parpadeo (3–7 s) | Manual (cronómetro) | Contar parpadeos en 60 s: entre 8 y 20 |
 | PT-05 | Zanahoria (20–60 s, 1–2 s) | Manual (cronómetro) | Contar eventos en 3 min: entre 3 y 9 |
 | PT-06 | Ritmo escala ambos | Manual | Comparar 60 s en «rápido» vs. «lento» |
@@ -340,14 +352,18 @@ comando cuya salida se lee. Ninguna prueba está en verde hasta que se corre y s
 | PT-08 | Tamaño en vivo y sin deformar | Manual | Recorrer el slider de extremo a extremo |
 | PT-09 | Persistencia de todos los campos | Comando | Cambiar cada opción y verificar el JSON con `Get-Content` |
 | PT-10 | JSON corrupto | Comando | Escribir basura en el archivo, reabrir, comprobar defaults y que exista `config.json.bak-*` |
-| PT-11 | Salir limpio | Comando | Tras «Salir»: `Get-Process -Name <app> -ErrorAction SilentlyContinue` no devuelve nada |
+| PT-11 | Salir limpio | Comando | Tras «Salir»: `Get-Process -Name BugsBunnyPet -ErrorAction SilentlyContinue` no devuelve nada |
 | PT-12 | Arranque con Windows on/off | Manual + Comando | Reiniciar sesión con la opción activa y luego desactivada; revisar la entrada con `Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run` (o la tarea programada, según D12) |
-| PT-13 | Tamaño del ejecutable | Comando | `Get-Item .\src-tauri\target\release\<app>.exe \| Select-Object Length` → entre 5 y 10 MB |
+| PT-13 | Tamaño del ejecutable | Comando | `Get-Item .\src-tauri\target\release\BugsBunnyPet.exe \| Select-Object Length` → entre 5 y 10 MB |
 | PT-14 | Contraste del tema | Comando | Medir los pares de §6 con el medidor de contraste del proyecto (**por confirmar herramienta**); anotar los ratios |
-| PT-15 | RAM en reposo | Comando | `Get-Process -Name <app> \| Select-Object WorkingSet64` tras 5 min sin tocar nada; repetir a las 8 h |
+| PT-15 | RAM en reposo | Comando | `Get-Process -Name BugsBunnyPet \| Select-Object WorkingSet64` tras 5 min sin tocar nada; repetir a las 8 h |
 | PT-16 | Una sola instancia | Manual + Comando | Lanzar dos veces; `Get-Process` devuelve un solo proceso |
 | PT-17 | Sin permisos de administrador | Manual | Ejecutar con usuario estándar: panel completo y JSON escrito |
 | PT-18 | Aviso de antivirus/SmartScreen | Manual | Instalar en una sesión limpia y documentar el aviso |
+| PT-19 | Cero peticiones de red | Comando | `tools\medir.ps1 -Que red -Minutos 5` → cero conexiones salientes del proceso (RF-021) |
+| PT-20 | No roba el foco al arrancar | Comando | Con el Bloc de notas en primer plano, arrancar y comprobar el proceso con el foco (RF-022) |
+| PT-21 | Bandeja y atajo de emergencia | Manual | Mover la mascota fuera de pantalla y recuperar el panel por bandeja y por `Ctrl+Alt+B` (ficha 001, B-10) |
+| PT-22 | Desinstalación sin residuos | Comando + Manual | Desinstalar; comprobar que la entrada de arranque se va y `%APPDATA%` se conserva (ficha 004, CA-004-14) |
 
 Checklist de cierre por ficha: cada criterio de §5 y de las fichas aparece aquí con su PT y su resultado
 (código de salida o línea de salida). Lo que no se pueda probar queda «sin verificar», nunca «verde».
@@ -370,29 +386,158 @@ Checklist de cierre por ficha: cada criterio de §5 y de las fichas aparece aqu�
 
 ## 13. Trazabilidad: frase del requerimiento → dónde se cubre
 
+Recorrido **frase por frase** del requerimiento en bruto (`.joz-plane/chats/CH203/consolidados/001-Mascota Bugs Bunny en Windows.md`)
+y del encargo del plan. Cada línea dice dónde queda cubierta: sección del SDD, ficha y prueba. «Fuera» dice
+el motivo. Ninguna frase queda sin destino.
+
+### 13.1 Enunciado del requerimiento
+
 | Frase del requerimiento | Se cubre en |
 |---|---|
-| «ventana transparente sin bordes» | RF-016 · §8.1 · ficha 001 · PT-01 |
-| «siempre encima» | RF-012 · §9 ventana · ficha 001 · PT-02 |
-| «arrastrable» | RF-005 · §8.1 (clic vs. arrastre) · ficha 001 · PT-03 |
-| «conejo quieto con brazos cruzados» | RF-001 · RF-002 · ficha 002 · PT-04 |
-| «parpadea (3–7 s)» | RF-003 · §9 animación · ficha 002 · PT-04 |
-| «come zanahoria (20–60 s)» | RF-004 · §9 animación · ficha 002 · PT-05 |
-| «menú ⋮ con panel de configuración» | RF-007 · RF-008 · §8.2 · ficha 003 · PT-08/PT-09 |
-| «tamaño» | RF-009 · §8.2 · ficha 003 |
-| «ritmo» | RF-010 · D4/D5 · ficha 003 |
-| «opacidad» | RF-011 · D9 · ficha 003 |
-| «siempre encima» (opción) | RF-012 · §8.2 |
-| «arranque con Windows» | RF-013 · §10 · D12 · ficha 004 · PT-12 |
-| «posición» | RF-006 · RF-014 · §7 `posicion` · D7 · ficha 001/003 |
-| «salir» | RF-015 · RF-019 · ficha 003 · PT-11 |
-| «persistido en %APPDATA%» | RF-017 · RF-018 · §7 · ficha 003 · PT-09/PT-10 |
-| «stack recomendado Tauri» | §9 · ficha 004 |
-| «ejecutable 5-10 MB» | RNF-TAMANO · PT-13 · ficha 004 |
-| «Windows 11» | RNF-PLATAFORMA · L1 · §10 |
-| «sin escribir código de la app» | §1 · §3.2 (proceso) · L9 |
-| «solo especificación, fichas y criterios» | §5 · §11 · fichas 001–004 |
-| «(por confirmar)» | §14 |
+| «app de escritorio en Windows 11» | §3.1 · RNF-PLATAFORMA · ficha 004 |
+| «un Bugs Bunny de cuerpo entero» | RF-001 · §9 animación · ficha 002 |
+| «parado con los brazos cruzados» | RF-001 · ficha 002 (pose base del sprite sheet) |
+| «arrastrable por la pantalla» | RF-005 · §8.1 · ficha 001 · PT-03 |
+| «parpadea y come zanahoria de vez en cuando» | RF-003 · RF-004 · ficha 002 |
+| «menú de configuración en tres puntos» | RF-007 · RF-008 · §8.2 · ficha 003 |
+
+### 13.2 Qué hace
+
+| Frase del requerimiento | Se cubre en |
+|---|---|
+| «se queda quieto con los brazos cruzados y cara de aburrimiento» | RF-001 · ficha 002 |
+| «respira y se balancea unos píxeles» | RF-002 · ficha 002 · PT-002-06 |
+| «parpadea cada 3–7 s» | RF-003 · ficha 002 (ritmo normal) · PT-04 |
+| «unos 120 ms» (ojo cerrado) | RF-003 · D17 · ficha 002 CA-002-04 |
+| «cada 20–60 s se lleva una zanahoria a la boca» | RF-004 · ficha 002 · PT-05 |
+| «mastica 1–2 s» | RF-004 · D17 · ficha 002 CA-002-05 |
+| «se arrastra con clic izquierdo» | RF-005 · §8.1 · ficha 001 CA-001-05 |
+| «se suelta en cualquier parte» | RF-005 · ficha 001 CA-001-05 |
+| «recuerda dónde quedó» | RF-006 · RF-014 · §7 `posicion` · ficha 001 CA-001-06 |
+| «vive siempre encima del resto de ventanas» | RF-012 · D13 · ficha 001 CA-001-03 |
+| «sin bordes ni barra de título» | RF-016 · §8.1 · ficha 001 CA-001-02 |
+
+### 13.3 Opciones técnicas
+
+| Frase del requerimiento | Se cubre en |
+|---|---|
+| «Tauri (recomendada)» | §9 · D1 · ficha 004 |
+| «frontend HTML/CSS/JS, cascarón Rust» | §9 capas · RNF-ESTRUCTURA |
+| «ventana transparente y always-on-top casi de fábrica» | §9 · ficha 001 |
+| «ejecutable de 5–10 MB» | RNF-TAMANO · ficha 004 · PT-13 |
+| «Electron: ~150 MB y RAM alta» | §9 alternativas descartadas |
+| «.NET WPF / WinUI: animar sprites cuesta más código» | §9 alternativas descartadas |
+| «Python + PySide6: empaquetar engorda y la transparencia da guerra» | §9 alternativas descartadas |
+
+### 13.4 Cómo se dibuja el conejo
+
+| Frase del requerimiento | Se cubre en |
+|---|---|
+| «sprites PNG generados con IA, fondo transparente» | D2 · §9 animación · ficha 002 (requisito del recurso) |
+| «poses de idle, parpadeo, brazos cruzados, morder zanahoria, mirada de aburrimiento» | ficha 002 (poses mínimas) |
+| «se anima cambiando de imagen por tiempos aleatorios» | RF-003 · RF-004 · ficha 002 flujo 3–6 |
+| «SVG/CSS dibujado: es un icono que respira» | §9 animación, alternativa descartada |
+| «sprite sheet + CSS steps» | D2 · §9 animación · ficha 002 flujo 6 |
+| «no hay bucle de JS a 60 fps» (consecuencia de RNF-RAM) | RNF-RAM · R-06 · ficha 002 CA-002-10 |
+
+### 13.5 Personalidad
+
+| Frase del requerimiento | Se cubre en |
+|---|---|
+| «lo que lo hace Bugs Bunny es el ritmo: pausas largas» | §2 · RF-001 (pose base > 90 % del tiempo) · ficha 002 |
+| «impaciencia contenida» | §2 · RF-002 · ficha 002 (respiración) |
+| «sin eso es un monigote que se mueve» | §2 · ficha 002 (criterio de pose base) |
+
+### 13.6 Configuración (tres puntos)
+
+| Frase del requerimiento | Se cubre en |
+|---|---|
+| «⋮ en una esquina del personaje» | RF-007 · §8.1 · D3 · ficha 003 flujo A |
+| «o en la bandeja del sistema» | RF-007 · §9 módulo `bandeja` · D20 · ficha 001 B-10 |
+| «tamaño del conejo» | RF-009 · §8.2 · D8 · ficha 003 CA-003-14 |
+| «frecuencia de parpadeo y zanahoria» | RF-010 · D4/D5 · ficha 002 rangos por ritmo |
+| «opacidad» | RF-011 · D9 · ficha 003 CA-003-13 |
+| «siempre-encima» (como opción) | RF-012 · §8.2 · ficha 001 CA-001-04 |
+| «arrancar con Windows» | RF-013 · §10 · D12 · ficha 004 CA-004-06/07/08 |
+| «posición (recordar o centrar)» | RF-006 · RF-014 · §8.2 «Centrar ahora» · ficha 001 CA-001-07 |
+| «salir» | RF-015 · ficha 003 CA-003-15 · ficha 004 CA-004-10 |
+| «todo se guarda en un .json en %APPDATA%» | RF-017 · RF-018 · §7 · ficha 003 |
+
+### 13.7 Cómo se haría (orden de implementación)
+
+| Frase del requerimiento | Se cubre en |
+|---|---|
+| «1. ventana transparente, sin bordes, siempre encima, con un rectángulo de prueba arrastrable» | ficha 001 (flujo A–C) · R-01 (riesgo de transparencia) |
+| «2. sprites del conejo: idle y parpadeo» | ficha 002 (sprite sheet) |
+| «3. zanahoria, arrastre con memoria de posición y los tres puntos con su panel» | fichas 002, 001 y 003 (en ese orden) |
+| «4. empaquetar a .exe/.msi y probar que arranca con Windows» | ficha 004 flujos C–E · CA-004-01 y CA-004-07 |
+
+> Este orden es **contexto de implementación**, no requisito verificable: el orden real de las tareas lo
+> fija el plan de ejecución. Queda cubierto como secuencia en las cuatro fichas.
+
+### 13.8 Límites
+
+| Frase del requerimiento | Se cubre en |
+|---|---|
+| «sin firma digital no hace falta cuenta de desarrollador» | §3.2 · L7 · ficha 004 · R-03 |
+| «no queda por encima de algunas apps a pantalla completa (juegos)» | R-02 · L8 · ficha 001 B-08 · PT-001-12 |
+| «con navegador o editor, sin problema» | RF-012 · ficha 001 CA-001-03 |
+| «un ejecutable recién compilado y sin firmar puede dar aviso del antivirus» | R-03 · ficha 004 CA-004-15 · PT-18 |
+
+### 13.9 Por confirmar del texto en bruto
+
+| Frase del requerimiento | Se cubre en |
+|---|---|
+| «Framework: Tauri o Electron» | **cerrado** → D1, Tauri (§9) |
+| «Sprites de IA o SVG/CSS» | **cerrado** → D2, sprite sheet PNG + `steps()` (§9) |
+| «Tres puntos sobre el personaje o en la bandeja del sistema» | **cerrado** → D3, ⋮ sobre el personaje con bandeja de respaldo (§8.1) |
+
+### 13.10 Encargo del plan (lo que pide esta cadena)
+
+| Frase del encargo | Se cubre en |
+|---|---|
+| «ventana transparente sin bordes, siempre encima y arrastrable» | RF-005, RF-012, RF-016 · ficha 001 |
+| «conejo quieto con brazos cruzados» | RF-001 · ficha 002 |
+| «parpadea (3-7 s)» | RF-003 · ficha 002 |
+| «come zanahoria (20-60 s)» | RF-004 · ficha 002 |
+| «menú ⋮ con panel de configuración» | RF-007, RF-008 · ficha 003 |
+| «tamaño, ritmo, opacidad, siempre encima, arranque con Windows, posición, salir» | RF-009 a RF-015 · §8.2 · ficha 003 CA-003-01 |
+| «persistido en %APPDATA%» | RF-017, RF-018 · §7 · ficha 003 |
+| «stack recomendado Tauri (frontend web + cáscaron Rust, ejecutable 5-10 MB)» | §9 · RNF-TAMANO · ficha 004 |
+| «sin escribir código de la app: solo especificación, fichas y criterios de aceptación» | §1 (entrega solo documentación) · ficha al pie de este documento · §11 |
+| «detecta huecos, frases sin destino, contradicciones y requisitos sin criterio» | §13.11 (registro de esta pasada) |
+
+### 13.11 Huecos y contradicciones cerrados en esta pasada
+
+Cada fila es algo que estaba abierto o en contradicción, y dónde quedó resuelto.
+
+| # | Qué pasaba | Dónde se corrigió |
+|---|---|---|
+| **H-01** | «El ⋮ en una esquina **o** en la bandeja» convivía con «control ⋮ sobre el personaje» y con «bandeja de respaldo» sin decir cuál es cuál; el módulo de bandeja no existía en §9 | RF-007 y §8.1 con las dos vías explícitas; módulo `bandeja` añadido a §9; decisión de detalle abierta como **D20** |
+| **H-02** | §8.1 decía que un clic corto abre el panel, pero RF-007 no lo mencionaba y la ficha 001 sí: la regla vivía en un solo sitio | Regla en §8.1, reflejada en RF-007 y en ficha 001 flujo B |
+| **H-03** | El número de controles del panel aparecía como «siete» (RF-008), «siete + Salir» (ficha 003) y «ocho» (tabla de §8.2 y CA-003-01) | RF-008 fija **6 ajustes + 2 acciones = 8 controles**; ficha 003 alineada |
+| **H-04** | RF-006 («vuelve donde estaba») y RF-014 («desactivado = centra») se contradecían sin decir quién manda | RF-006 ahora dice «con Recordar posición activo» y remite a RF-014 |
+| **H-05** | El atajo `Ctrl+Alt+B` aparecía en la ficha 001 (B-10) como si estuviera decidido; no estaba en el SDD ni tenía criterio | §8.1 lo nombra como propuesta y queda abierto como **D21** con criterio en PT-21 |
+| **H-06** | «Cero red» era no-objetivo en §3.2 pero tenía criterio (CA-004-13) sin requisito que lo respaldara | Nuevo **RF-021** con su criterio |
+| **H-07** | «No roba el foco al arrancar» solo existía en la ficha 001 (CA-001-12) y en R-10; no había RF | Nuevo **RF-022** con su criterio y PT-20 |
+| **H-08** | El requisito «B-06 del SO: reducir animaciones» de la ficha 002 no tenía reflejo en ningún RF | RF-002 incorpora la excepción de accesibilidad |
+| **H-09** | «Sin escribir código» estaba en §3.2 del desglosado como límite L9, pero la tabla de trazabilidad lo mandaba a §1 · §3.2 del SDD, donde no estaba | §1 declara la entrega como solo documentación |
+| **H-10** | Rango de tamaño `80–320` se citaba como decidido en RF-009 («por confirmar») y en §8.2 sin marca | RF-009 lo etiqueta como propuesta y remite a D8 |
+| **H-11** | D18 («campos desconocidos: conservar o descartar») aparecía como decisión abierta, pero §7 ya afirmaba «se conservan» como regla | §7 dice que se conserva **mientras D18 no se cierre**, y remite a la decisión |
+| **H-12** | La desinstalación y el estado de `%APPDATA%` tras desinstalar solo estaban en la ficha 004 | §10 los recoge y PT-22 los prueba |
+| **H-13** | §11 usaba `<app>` como marcador y las fichas usan `BugsBunnyPet`; dos nombres para lo mismo | Se unifica en `BugsBunnyPet` como marcador de D6 en todo el SDD |
+| **H-14** | Ni el SDD ni las fichas decían qué archivos deja la app en `%APPDATA%` además del JSON (los respaldos) | §7 y ficha 003 lo fijan: `config.json` + `config.json.bak-<ts>`; CA-003-05 comprueba que el respaldo se crea |
+
+### 13.12 Requisitos que quedan con criterio parcial (declarado, no oculto)
+
+| Requisito | Qué parte no tiene comando todavía | Por qué |
+|---|---|---|
+| RF-001 | «pose base más del 90 % del tiempo» se calcula sobre el log de animación, que solo existe en build de desarrollo | El log es de dev (ficha 002); en release la comprobación es visual |
+| RF-009 | «sin pixelado notable» es juicio visual | No hay umbral objetivo sin fijar el DPI objetivo (D8) |
+| RF-011 / CA-003-13 | La opacidad del panel se mide con el medidor; si el medidor aún no existe, es manual | `tools\medir.ps1` se escribe en la primera tarea de implementación |
+| RNF-TEMA | Ratios hex ya calculados; la medición con herramienta llega con el medidor | CA-003-09 queda «sin verificar» hasta que exista |
+
+Un requisito sin comando corrido es **«sin verificar»** o **«manual»**, nunca «verde».
 
 ## 14. Por confirmar y decisiones previas a implementar
 
@@ -401,6 +546,7 @@ Checklist de cierre por ficha: cada criterio de §5 y de las fichas aparece aqu�
 - **D1** Tauri ✔ · **D2** sprite sheet PNG + `steps()` ✔ · **D3** ⋮ sobre el personaje, bandeja como respaldo ✔
 - **D4/D5** rangos fijos por defecto y **un solo** control de ritmo ✔ · **D7** se guarda el monitor ✔
 - **D9** opacidad mínima 0,3 y panel siempre opaco ✔ · **D10** clic corto abre ⋮ / arrastre mueve ✔
+  (los **umbrales** px/ms de ese clic quedan abiertos como D22)
 - **D11** Salir y `Alt+F4` cierran sin diálogo ✔ · **D13** siempre encima por defecto ✔ · **D14** solo español ✔
 
 **Sigue abierto — hay que cerrarlo antes de implementar:**
@@ -413,8 +559,11 @@ Checklist de cierre por ficha: cada criterio de §5 y de las fichas aparece aqu�
 | **D15** | Comandos exactos de verificación en pc (`cargo`/`npm run tauri build`, rutas del `.exe`, medición de RAM y contraste) | Agente, al llegar a pc |
 | **D16** | Versiones exactas de Node/Rust/WebView2 y si se empaqueta WebView2 | Agente, al iniciar implementación |
 | **D17** | Duración exacta del parpadeo cerrado (~120 ms) y de la masticación (1–2 s) | Jorge, al ver el primer sprite |
-| **D18** | ¿Los campos desconocidos del JSON se conservan o se descartan? | Agente, al implementar §7 |
+| **D18** | ¿Los campos desconocidos del JSON se conservan o se descartan? Mientras esté abierta, se conservan | Agente, al implementar §7 |
 | **D19** | Umbral de RAM aceptable para Jorge (propuesta ≤ 100 MB) | Jorge |
+| **D20** | Detalle de la bandeja del sistema: ¿solo abre el panel, o también ofrece Salir y Centrar? ¿Icono propio o el del `⋮`? | Jorge, antes de la ficha 001 |
+| **D21** | ¿Se implementa el atajo de emergencia `Ctrl+Alt+B` o basta con la bandeja? (si se queda, hay que registrar el atajo global) | Jorge, antes de la ficha 001 |
+| **D22** | Umbrales de clic vs. arrastre (≤ 4 px, ≤ 250 ms) | Jorge, al primer uso real (ficha 001 B-04) |
 
 ---
 
@@ -422,9 +571,10 @@ Checklist de cierre por ficha: cada criterio de §5 y de las fichas aparece aqu�
 
 | # | Ficha | Qué cubre | Requisitos |
 |---|---|---|---|
-| 001 | [ventana-transparente-y-arrastre](features/001-ventana-transparente-y-arrastre.md) | Ventana sin bordes, transparente, siempre encima, arrastrable, posición recordada, ⋮ como entrada | RF-005, RF-006, RF-007, RF-012, RF-014, RF-016, RF-019 |
+| 001 | [ventana-transparente-y-arrastre](features/001-ventana-transparente-y-arrastre.md) | Ventana sin bordes, transparente, siempre encima, arrastrable, posición recordada, ⋮ como entrada | RF-005, RF-006, RF-007, RF-012, RF-014, RF-016, RF-019, RF-022 |
 | 002 | [animacion-y-sprites](features/002-animacion-y-sprites.md) | Pose base, respiración, parpadeo 3–7 s, zanahoria 20–60 s, sprite sheet y pipeline | RF-001, RF-002, RF-003, RF-004 |
-| 003 | [configuracion-y-persistencia](features/003-configuracion-y-persistencia.md) | Panel ⋮ completo, tema oscuro medido, JSON en `%APPDATA%`, validación y defaults | RF-008, RF-009, RF-010, RF-011, RF-017, RF-018, RNF-TEMA |
-| 004 | [empaquetado-y-arranque](features/004-empaquetado-y-arranque.md) | Build en pc, `.exe`/`.msi`, tamaño, arranque con Windows, antivirus, RAM | RF-013, RF-015, RF-020, RNF-TAMANO, RNF-RAM, RNF-PLATAFORMA |
+| 003 | [configuracion-y-persistencia](features/003-configuracion-y-persistencia.md) | Panel ⋮ completo, tema oscuro medido, JSON en `%APPDATA%`, validación y defaults | RF-008, RF-009, RF-010, RF-011, RF-017, RF-018, RNF-TEMA, RNF-ACCESIBILIDAD |
+| 004 | [empaquetado-y-arranque](features/004-empaquetado-y-arranque.md) | Build en pc, `.exe`/`.msi`, tamaño, arranque con Windows, antivirus, RAM, cero red | RF-013, RF-015, RF-020, RF-021, RNF-TAMANO, RNF-RAM, RNF-PLATAFORMA, RNF-ESTRUCTURA |
 
-> La correspondencia con las acciones A1–A13 y los límites L1–L12 del requerimiento desglosado está en §13.
+> La correspondencia frase por frase, con los huecos cerrados en el paso 005, está en §13.
+> Las acciones A1–A13 y los límites L1–L12 del requerimiento desglosado están mapeados en §13.10 y §3.
