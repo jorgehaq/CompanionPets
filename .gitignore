@@ -1,0 +1,28 @@
+# JOZ-PLANE: también define qué se oculta en CONTEXT, en el árbol del chat, en @ y en el RAG
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+build/
+.venv/
+venv/
+__pycache__/
+.next/
+coverage/
+target/
+.cache/
+*.log
+.DS_Store
+
+# JOZ-PLANE: logs y restos de tareas (pueden llevar secretos impresos)
+.joz-plane/chats/*/tasks/**/*-LOG.md
+.joz-plane/chats/*/tasks/.run/
+.joz-plane/chats/*/tasks/.baseline-*
+.joz-plane/tasks/**/*-LOG.md
+.joz-plane/tasks/.run/
+.joz-plane/tasks/.baseline-*
+.joz-plane/worktrees/
+TASKS/**/*-LOG.md
+TASKS/.run/
+TASKS/.baseline-*

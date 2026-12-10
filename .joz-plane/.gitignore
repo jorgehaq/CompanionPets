@@ -1,0 +1,6 @@
+# JOZ-PLANE: se sube todo salvo lo efímero de ejecución
+chats/*/tasks/.run/
+tasks/.run/
+cache/
+*.tmp
+vista.log
