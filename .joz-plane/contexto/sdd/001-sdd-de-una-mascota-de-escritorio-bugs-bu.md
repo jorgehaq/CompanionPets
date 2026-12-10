@@ -1,26 +1,82 @@
 # SDD — Mascota de escritorio Bugs Bunny (Windows 11)
 
-> Estado: **redactado y trazado** (pasos 003 y 005). Se ajusta con Jorge y se aprueba antes de implementar.
+> Estado: **cerrado para revisión** (pasos 003, 004, 005 y 006). Espera el ajuste y la aprobación de Jorge;
+> no se implementa nada hasta entonces.
 > Fuente: `.joz-plane/contexto/002-requerimiento-desglosado.md` (actores A1–A13, límites L1–L12, dudas D1–D15)
 > y `.joz-plane/contexto/001-decisiones-del-proyecto.md`.
 > Alcance de la entrega: **solo especificación**. Ninguna sección de este documento implica código escrito.
 
+## 0. Índice
+
+| § | Sección | Qué contiene |
+|---|---|---|
+| 1 | Resumen de una página | Qué se documentó, para qué y qué fichas salieron |
+| 2 | Qué es y por qué | Valor de la mascota y las tres decisiones que mandan |
+| 3 | Alcance | Dentro / fuera, con el motivo de cada no-objetivo |
+| 4 | Actores y casos de uso | CU-01 … CU-06 |
+| 5 | Requisitos funcionales | RF-001 … RF-022, cada uno con su criterio |
+| 6 | Requisitos no funcionales | RNF-TEMA, RNF-RAM, RNF-ESTRUCTURA, RNF-TAMANO, RNF-PLATAFORMA, RNF-ACCESIBILIDAD |
+| 7 | Modelo de datos | `%APPDATA%\BugsBunnyPet\config.json`: campos, defaults, validación, escritura atómica |
+| 8 | Interfaces | Ventana del personaje, panel ⋮, comandos IPC |
+| 9 | Arquitectura | Decisión Tauri, alternativas descartadas, módulos |
+| 10 | Compilación y ejecución en pc | Rutas de pc, requisitos, build, instalación, desinstalación |
+| 11 | Plan de pruebas | PT-01 … PT-22, con tipo (comando / manual) |
+| 12 | Riesgos | R-01 … R-11 con mitigación |
+| 13 | Trazabilidad | Frase del requerimiento → dónde se cubre; huecos cerrados |
+| 14 | Por confirmar | Decisiones cerradas y las 11 que faltan antes de implementar |
+| 15 | Qué revisa y aprueba Jorge | Qué mirar para aprobar y con qué se sigue |
+
+**Fichas de feature** (el detalle por feature vive en su archivo; el resumen de requisitos está en la tabla al pie):
+
+| # | Ficha | Qué cubre |
+|---|---|---|
+| 001 | [Ventana transparente y arrastre](features/001-ventana-transparente-y-arrastre.md) | Transparencia, sin bordes, siempre encima, arrastre, posición recordada, entrada ⋮ |
+| 002 | [Animación y sprites](features/002-animacion-y-sprites.md) | Pose base, respiración, parpadeo 3–7 s, zanahoria 20–60 s, sprite sheet |
+| 003 | [Configuración y persistencia](features/003-configuracion-y-persistencia.md) | Panel ⋮ completo, tema oscuro medido, JSON, validación y defaults |
+| 004 | [Empaquetado y arranque](features/004-empaquetado-y-arranque.md) | Build en pc, `.exe`/`.msi`, tamaño, arranque con Windows, RAM, cero red |
+
+**Fuentes previas:** [requerimiento desglosado](../002-requerimiento-desglosado.md) · [decisiones del proyecto](../001-decisiones-del-proyecto.md) · [requerimiento en bruto](<../../chats/CH203/consolidados/001-Mascota Bugs Bunny en Windows.md>).
+
 ## 1. Resumen de una página
 
-Se especifica una app de escritorio para **Windows 11**: un Bugs Bunny de cuerpo entero, quieto y con los
-brazos cruzados, que vive encima del resto de ventanas en una ventana **transparente y sin bordes**, se
-arrastra con el ratón, parpadea cada 3–7 s y cada 20–60 s se come una zanahoria. Un botón **⋮** abre un
-**panel de configuración en tema oscuro** (tamaño, ritmo, opacidad, siempre encima, arranque con Windows,
-posición y salir) cuyos valores se guardan en un JSON en `%APPDATA%`.
+**Qué se documentó.** La especificación completa de una app de escritorio para **Windows 11**: un Bugs Bunny
+de cuerpo entero, quieto y con los brazos cruzados, que vive encima del resto de ventanas en una ventana
+**transparente y sin bordes**, se arrastra con el ratón, parpadea cada 3–7 s y cada 20–60 s se come una
+zanahoria. Un botón **⋮** abre un **panel de configuración en tema oscuro** (tamaño, ritmo, opacidad, siempre
+encima, arranque con Windows, posición y salir) cuyos valores se guardan en un JSON en `%APPDATA%`.
+
+**Para qué.** Para que Jorge apruebe el diseño antes de escribir una línea de código. Esta fase **no
+implementa nada** (L9): no hay proyecto Tauri creado, ni sprites generados, ni build. Lo que se entrega son
+los requisitos, las fichas y los criterios de aceptación verificables; la implementación empieza cuando Jorge
+dé el visto bueno.
+
+**Qué salió.** Un SDD (estas secciones) y **cuatro fichas de feature** — el corte mínimo que cubre el
+producto sin una ficha por detalle:
+
+| Ficha | De qué es dueña |
+|---|---|
+| **001 · Ventana y arrastre** | Que el conejo se vea pintado en el escritorio, se mueva pegado al cursor y vuelva donde estaba |
+| **002 · Animación y sprites** | Que se comporte como Bugs Bunny: pose base, respiración, parpadeo y zanahoria |
+| **003 · Configuración y persistencia** | El panel ⋮, el tema oscuro medido y el JSON que recuerda los ajustes |
+| **004 · Empaquetado y arranque** | Que salga un `.exe` de 5–10 MB, arranque con Windows y no gaste de más |
 
 - **Stack:** Tauri (frontend web + cascarón Rust), ejecutable de 5–10 MB (§9).
 - **Animación:** sprite sheet PNG con fondo transparente y temporizadores aleatorios (§9, ficha 002).
-- **Salidas de esta fase:** este SDD + 4 fichas de feature + criterios de aceptación verificables.
-- **Esta entrega es solo documentación (L9):** no se escribe código de la app, no se crea el proyecto
-  Tauri y no se generan sprites. Lo que se entrega es la especificación, las fichas y sus criterios; la
-  implementación empieza cuando Jorge apruebe.
+- **RNF obligatorios:** tema oscuro con contraste medido (§6 RNF-TEMA), separación por responsabilidades con
+  archivos bajo ~400 líneas (§6 RNF-ESTRUCTURA), RAM baja por ser app de fondo todo el día (§6 RNF-RAM).
 - **Qué no es:** ni red, ni cuentas, ni nube, ni IA conversacional, ni más personajes (§3.2).
-- **Quién lo implementa y lo prueba:** el nodo **pc** (Windows 11). El SDD se escribe en **hp** (§10).
+- **Quién lo implementa y lo prueba:** el nodo **pc** (Windows 11), con rutas de pc (§10). El SDD se escribe
+  y versiona en **hp** (§10).
+
+**Lo que falta antes de implementar** (detalle y responsables en §14, columnas «Por confirmar»):
+
+- **Once decisiones abiertas:** D6 (nombre de app y carpeta), D8 (rango de tamaño), D12 (mecanismo de
+  arranque con Windows), D15 (comandos de verificación en pc), D16 (versiones de Node/Rust/WebView2),
+  D17 (duración de parpadeo y masticación), D18 (campos desconocidos del JSON), D19 (umbral de RAM),
+  D20 (detalle de la bandeja), D21 (atajo de emergencia), D22 (umbrales de clic vs. arrastre).
+- **Cuatro criterios que aún no tienen comando** (declarados en §13.12): pose base > 90 %, «sin pixelado»,
+  opacidad del panel y contraste del tema. Quedan «manual» o «sin verificar», nunca «verde».
+
 
 ## 2. Qué es y por qué
 
@@ -316,24 +372,49 @@ al desconectar la pantalla secundaria la mascota reaparece fuera de la vista.
 **Primera instancia (decisión).** Una sola instancia (RF-019). Descartado: permitir varias — multiplica
 procesos y confunde qué ventana manda en la configuración.
 
-## 10. Empaquetado y ejecución en pc
+## 10. Compilación y pruebas en pc (rutas de Windows)
 
-- **Dónde se documenta y versiona:** nodo **hp**, esta carpeta.
-- **Dónde se implementa, compila y prueba:** nodo **pc** (Windows 11 x64), con rutas de pc (L10).
-- **Requisitos en pc:** Node.js LTS, Rust (toolchain `msvc`), Visual Studio Build Tools (C++), WebView2
-  (viene con Windows 11). Versiones exactas: **(por confirmar al iniciar la implementación)**.
-- **Build de release:** `npm run tauri build` → salidas en `src-tauri\target\release\` (`.exe`) y el
-  instalador `.msi`/NSIS en `src-tauri\target\release\bundle\`.
-- **Instalación:** por usuario, sin administrador (RF-020); datos en `%APPDATA%\BugsBunnyPet\`.
-- **Firma:** ninguna. Windows SmartScreen puede avisar la primera ejecución, y el antivirus puede marcar un
-  binario recién compilado (L7, §12 R-03).
-- **Arranque con Windows:** se activa desde el panel (RF-013) usando el mecanismo de arranque de Tauri. Mecanismo
-  concreto (clave `Run` del registro o tarea programada): **(por confirmar, D12)**, con la condición de que
-  desactivarlo **revierta** la entrada.
-- **Desinstalación:** se quita el programa y la entrada de arranque; el JSON de `%APPDATA%` **se conserva**
-  (es configuración del usuario, no del instalador) y se dice en el README (ficha 004 CA-004-14, PT-22).
-- **Instancia de producción:** es una app de escritorio local, no un servicio. No hay `docker compose`, ni
-  puertos, ni `tailscale serve`.
+Este SDD se escribe y se versiona en **hp** (Linux). La implementación, la compilación y **todas** las
+pruebas de §11 corren en el nodo **pc** (Windows 11 x64), porque el producto es un binario de Windows y no se
+puede compilar ni verificar desde hp. Las rutas de esta sección son las de **pc**, en formato Windows.
+
+**Dónde va el proyecto en pc** (a confirmar con Jorge al arrancar, ver D6/D15):
+
+| Qué | Ruta en pc |
+|---|---|
+| Repositorio del proyecto | `C:\Users\jorge\Documents\joz-nodos-config\…` está reservado para la SSoT; el código va a una carpeta de proyectos en pc **(por confirmar, D15)** |
+| Código del frontend | `<proyecto>\src\` |
+| Cascarón Rust | `<proyecto>\src-tauri\` |
+| Configuración de Tauri | `<proyecto>\src-tauri\tauri.conf.json` |
+| Salida del build | `<proyecto>\src-tauri\target\release\BugsBunnyPet.exe` |
+| Instalador | `<proyecto>\src-tauri\target\release\bundle\msi\` y `…\bundle\nsis\` |
+| Datos de usuario | `%APPDATA%\BugsBunnyPet\config.json` (nombre a confirmar, D6) |
+| Herramienta de medición | `<proyecto>\tools\medir.ps1` (se escribe en la primera tarea de implementación) |
+
+**Requisitos en pc:** Node.js LTS, Rust (toolchain `msvc`), Visual Studio Build Tools (C++), WebView2
+(viene con Windows 11). Versiones exactas: **(por confirmar, D16)**.
+
+**Comandos de referencia en pc** (PowerShell, desde la raíz del proyecto):
+
+```powershell
+npm install                       # dependencias del frontend
+npm run tauri dev                 # desarrollo con recarga en caliente
+npm run tauri build               # release → src-tauri\target\release\
+Get-Item .\src-tauri\target\release\BugsBunnyPet.exe | Select-Object Length
+Get-Content "$env:APPDATA\BugsBunnyPet\config.json"
+Get-Process -Name BugsBunnyPet | Select-Object WorkingSet64
+powershell -File .\tools\medir.ps1 -Que red -Minutos 5
+```
+
+**Instalación:** por usuario, sin administrador (RF-020); datos en `%APPDATA%\BugsBunnyPet\`.
+**Firma:** ninguna. Windows SmartScreen puede avisar la primera ejecución y el antivirus puede marcar un
+binario recién compilado (L7, §12 R-03).
+**Arranque con Windows:** se activa desde el panel (RF-013). Mecanismo concreto (clave `Run` del registro o
+tarea programada): **(por confirmar, D12)**, con la condición de que desactivarlo **revierta** la entrada.
+**Desinstalación:** se quita el programa y la entrada de arranque; el JSON de `%APPDATA%` **se conserva** y se
+dice en el README (ficha 004 CA-004-14, PT-22).
+**Instancia de producción:** es una app de escritorio local, no un servicio. No hay `docker compose`, ni
+puertos, ni `tailscale serve`.
 
 ## 11. Plan de pruebas
 
@@ -564,6 +645,25 @@ Un requisito sin comando corrido es **«sin verificar»** o **«manual»**, nunc
 | **D20** | Detalle de la bandeja del sistema: ¿solo abre el panel, o también ofrece Salir y Centrar? ¿Icono propio o el del `⋮`? | Jorge, antes de la ficha 001 |
 | **D21** | ¿Se implementa el atajo de emergencia `Ctrl+Alt+B` o basta con la bandeja? (si se queda, hay que registrar el atajo global) | Jorge, antes de la ficha 001 |
 | **D22** | Umbrales de clic vs. arrastre (≤ 4 px, ≤ 250 ms) | Jorge, al primer uso real (ficha 001 B-04) |
+
+---
+
+## 15. Qué revisa y aprueba Jorge
+
+La cadena termina aquí. No se escribe código, no se crea el proyecto Tauri y no se generan sprites hasta
+que Jorge apruebe. Lo que conviene mirar, en este orden:
+
+1. **§3.2 Alcance fuera** — que no falte nada que él esperaba y que nada de lo listado le sobre.
+2. **§5 Requisitos funcionales** — sobre todo los rangos: parpadeo 3–7 s (RF-003), zanahoria 20–60 s (RF-004)
+   y tamaño 80–320 px (RF-009, D8). Son cifras de partida, no medidas.
+3. **§8.2 Panel** — que los ocho controles sean los que quiere y ninguno más.
+4. **§6 RNF-TEMA** — los hex propuestos del tema oscuro.
+5. **§14** — las once decisiones abiertas; las que él tenga claras se cierran aquí y el resto se cierra al
+   implementar, en el punto indicado.
+
+Aprobado el SDD, el siguiente paso es crear el plan de implementación con las cuatro fichas como unidad de
+trabajo, empezando por la 001 (ventana), que es la que tiene el riesgo R-01 (transparencia) y conviene
+validar en pc el primer día.
 
 ---
 
