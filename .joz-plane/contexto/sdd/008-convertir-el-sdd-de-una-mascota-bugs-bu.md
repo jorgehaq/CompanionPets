@@ -955,6 +955,18 @@ haberlo corrido en pc**; lo que no se pueda probar se marca «sin verificar», n
 | **PT-20** | JSON corrupto se respalda y se recupera | comando | `Set-Content config.json "basura{"` → reabrir → existe ≥ 1 `.bak-*` y el JSON nuevo es válido |
 | **PT-21** | Aviso de antivirus/SmartScreen | manual | Instalar en pc limpio y anotar el aviso exacto la primera vez; se documenta en el README |
 | **PT-22** | Desinstalar conserva la configuración | manual | Desinstalar → no queda entrada de arranque; `%APPDATA%\CompanionPets\config.json` sigue existiendo |
+| **PT-23** | Umbrales de clic vs. arrastre y tolerancia del hit-test (Q-07) | manual | Abrir el ⋮ con clic corto y arrastrar con clic largo en los cuatro bordes del dibujo; el umbral que falle se ajusta en `ventana` y se cierra Q-07 |
+| **PT-24** | Multi-monitor con DPI distinto (R-08) | manual | Dos pantallas de DPI distinto: arrastrar una mascota de una a otra y anotar si se deforma o salta de sitio. Sin dos pantallas, queda **sin verificar** |
+| **PT-25** | Sprite sheets coherentes entre poses (R-09) | comando | `tools\medir.ps1 -Que sprites -Pack packs\bugs-bunny` → ancho = `ancho_pose × frames`, alto igual en todos los sprites y esquina con alfa 0 |
+| **PT-26** | El ritmo escala solo su instancia | comando | `tools\medir.ps1 -Que eventos -Instancia <id> -Segundos 60` con dos mascotas a ritmos distintos → sube/baja en una y la otra conserva su cuenta |
+| **PT-27** | «Reducir animaciones» de Windows | manual + comando | Activar la opción de accesibilidad, reabrir → `tools\medir.ps1 -Que respiracion` dice «desactivada»; a ojo, el parpadeo y la zanahoria siguen (RF-024) |
+| **PT-28** | Instancia huérfana conserva su posición | comando | Renombrar la carpeta de un pack en uso, reabrir → su fila está en `instancias_huerfanas` con `x`/`y`; restaurar la carpeta y reabrir → la instancia vuelve |
+| **PT-29** | Campos desconocidos del `config.json` se conservan (Q-05) | comando | Añadir a mano `"campo_futuro": 1` a una instancia, cambiar el tamaño desde el ⋮ y releer el JSON → `campo_futuro` sigue ahí |
+| **PT-30** | Reinstalar sobre una instalación con mascotas | comando | Instalar con 3 mascotas puestas y leer el JSON → las 3 siguen con sus posiciones |
+| **PT-31** | El `.exe` movido de carpeta | manual | Copiar `.exe` + `packs\` a otra carpeta → arranca con el pack de fábrica; copiar solo el `.exe` → arranca con los packs de usuario y avisa del de fábrica |
+| **PT-32** | Prioridad del pack de usuario sobre el de fábrica | comando | Duplicar `bugs-bunny` en la carpeta de usuario → `tools\medir.ps1 -Que packs -Id bugs-bunny` lista **una** entrada, la de usuario (RF-001, D20) |
+| **PT-33** | Los diez códigos `PK-*` con su texto | comando | Batería de packs de prueba, uno por código → `tools\medir.ps1 -Que descartes` imprime una línea por caso con `<carpeta>` y el texto de §11.3 |
+| **PT-34** | Catálogo sin descartados y con miniatura | comando + manual | `tools\medir.ps1 -Que catalogo` y abrir «Añadir mascota» en la bandeja → los descartados no aparecen (RF-003) |
 
 **Cómo se mide la RAM por mascota (detalle de PT-11).** No basta con mirar el Administrador de tareas a ojo:
 
