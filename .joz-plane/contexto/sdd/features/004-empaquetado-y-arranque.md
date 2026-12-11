@@ -95,7 +95,7 @@ y la entrada del registro.
 | **PT-19** | Arranque con Windows reversible | **manual** | Activar → reiniciar sesión → aparece. Desactivar → reiniciar sesión → no aparece y no queda entrada (CA-004-5) |
 | **PT-21** | Aviso de antivirus/SmartScreen | **manual** | Instalar en pc limpio y anotar el texto exacto del aviso la primera vez; se escribe en el README (CA-004-11) |
 | **PT-22** | Desinstalar conserva la configuración | **manual** | Desinstalar → no queda entrada de arranque; `%APPDATA%\CompanionPets\config.json` sigue existiendo (CA-004-10) |
-| **PT-30** | Reinstalar sobre una instalación con mascotas | comando | Instalar con 3 mascotas puestas y `Get-Content "$env:APPDATA\CompanionPets\config.json"` | Las 3 siguen ahí, con sus posiciones |
+| **PT-30** | Reinstalar sobre una instalación con mascotas | comando | Instalar con 3 mascotas puestas y `Get-Content "$env:APPDATA\CompanionPets\config.json"` → las 3 siguen ahí, con sus posiciones |
 | **PT-31** | El `.exe` movido de carpeta sigue arrancando | manual | Copiar el `.exe` + `packs\` a otra carpeta y ejecutarlo: arranca con el pack de fábrica. Copiar solo el `.exe`: arranca con los packs de usuario y avisa del de fábrica |
 
 **Regla de cierre de esta ficha:** ni `CA-004-1` ni ninguno de los de arriba se pueden dar por verdes desde hp:

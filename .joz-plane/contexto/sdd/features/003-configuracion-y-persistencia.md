@@ -49,7 +49,8 @@ contraste medido**, también los estados de error.
 9. **Quitar una mascota** (RF-011): el panel pide confirmación **dentro del propio panel** (no un diálogo del
    SO), cierra la ventana, borra su fila y no toca a las demás. Si era la última, la app **sigue viva** con la
    bandeja (D26).
-10. **Salir** (RF-032): desde la bandeja o desde cualquier ⋮, cierra el proceso entero sin confirmación.
+10. **Salir** (RF-032): solo desde la bandeja, que es la puerta global (§9.2 del SDD: el ⋮ no ofrece ajustes
+    globales). Cierra el proceso entero sin confirmación.
 11. **Sin permisos de escritura**: la sesión funciona en memoria y se avisa **una vez** en el panel global.
 
 ## Modelo de datos
@@ -62,6 +63,7 @@ validación completas en §8.1 del SDD; aquí, el resumen operativo:
 | `schema_version` | entero | `1` | `1` | Mayor que el soportado → avisa una vez y usa defaults **sin sobrescribir** el archivo |
 | `arranque_con_windows` | booleano | `false` | `true`/`false` | No booleano → defecto, y se **reconcilia con la entrada real del SO** |
 | `instancias` | lista | una del pack de fábrica, centrada | 0…10 objetos | No es lista → defecto. Más de 10 → se recortan al final (se avisa) |
+| `instancias_huerfanas` | lista, misma forma que `instancias[]` | `[]` | 0…N objetos | No es lista → se ignora. Filas cuyo `personaje` no existe hoy, con su `x`/`y`/`monitor` intactos; al volver el pack, la fila regresa a `instancias[]` (PT-28) |
 | `instancias[].id` | uuid | se genera | único, no vacío | Duplicado o vacío → uuid nuevo para la segunda y siguientes |
 | `instancias[].nombre` | string o `null` | `null` | ≤ 40 caracteres | Se recorta; vacío → `null` (se muestra el `nombre` del pack) |
 | `instancias[].personaje` | string (`pack.id`) | `bugs-bunny` | un pack válido | Pack inexistente → la instancia no se crea; su fila va a `instancias_huerfanas` **con su posición** |
@@ -144,7 +146,7 @@ son de partida y se **re-miden con herramienta** al implementar (PT-14): un crit
 | ID | Criterio | Cómo se comprueba | Verde si |
 |---|---|---|---|
 | **CA-003-1** | El JSON tiene la forma y el `schema_version` | `Get-Content "$env:APPDATA\CompanionPets\config.json" \| ConvertFrom-Json \| Select-Object schema_version` | Imprime `1` |
-| **CA-003-2** | Persistencia de los seis ajustes | Cambiar los seis controles del ⋮, «Salir», relanzar y `Get-Content "$env:APPDATA\CompanionPets\config.json"` | El JSON refleja los seis valores cambiados y la app los muestra igual al reabrir |
+| **CA-003-2** | Persistencia de los ajustes por mascota | Cambiar los cinco controles del ⋮ y mover la mascota, «Salir», relanzar y `Get-Content "$env:APPDATA\CompanionPets\config.json"` | El JSON refleja **seis** valores (personaje, tamaño, ritmo, opacidad, siempre encima y posición) y la app los muestra igual al reabrir. «Quitar» es el sexto control del panel, pero no se persiste: ejecuta |
 | **CA-003-3** | No escribe sin cambios | `(Get-Item "$env:APPDATA\CompanionPets\config.json").LastWriteTime` dos veces separadas 60 s sin tocar nada | La fecha impresa es **la misma** |
 | **CA-003-4** | Escritura atómica | `Get-ChildItem "$env:APPDATA\CompanionPets\" -Filter "*.tmp"` durante un arrastre | Nunca queda un `.tmp` huérfano tras el renombrado; el JSON parsea siempre |
 | **CA-003-5** | Techo de 10 instancias | Añadir 11 desde la bandeja y luego `(Get-Content "$env:APPDATA\CompanionPets\config.json" \| ConvertFrom-Json).instancias.Count` | Imprime `10`, y el panel global dice el motivo |
@@ -159,7 +161,7 @@ son de partida y se **re-miden con herramienta** al implementar (PT-14): un crit
 | **CA-003-14** | Contraste del tema oscuro medido | `powershell -File .\tools\medir.ps1 -Que contraste` sobre los dos paneles | Todo texto ≥ **4,5:1**, texto grande y controles ≥ **3:1**, y `solo-color=0` en todos los estados |
 | **CA-003-15** | Foco visible, teclado y etiquetas | `powershell -File .\tools\medir.ps1 -Que foco` + manual | Anillo visible en cada control, orden igual a §9.2; manual: `Tab` recorre los seis y `Esc` cierra devolviendo el foco al personaje |
 | **CA-003-16** | El tamaño se anuncia como número | Manual + `powershell -File .\tools\medir.ps1 -Que panel -Instancia <id>` | El valor «10 cm» aparece como texto, no solo como posición del slider |
-| **CA-003-17** | Salir desde cualquier ⋮ | Pulsar «Salir» dos veces (bandeja y ⋮) y luego `Get-Process -Name CompanionPets -ErrorAction SilentlyContinue` | No devuelve nada en los dos casos |
+| **CA-003-17** | Salir solo desde la bandeja; el ⋮ no tiene nada global | `powershell -File .\tools\medir.ps1 -Que panel -Instancia <id>` y luego «Salir» desde la bandeja + `Get-Process -Name CompanionPets -ErrorAction SilentlyContinue` | El panel no lista «Salir», «Añadir mascota» ni «Arrancar con Windows»; tras «Salir» desde la bandeja el comando no devuelve nada |
 
 ## Plan de pruebas
 
@@ -167,12 +169,12 @@ son de partida y se **re-miden con herramienta** al implementar (PT-14): un crit
 |---|---|---|---|
 | **PT-08** | Techo de 10 instancias | comando + manual | Añadir 11 → `.instancias.Count` = `10` y motivo en el panel global (CA-003-5) |
 | **PT-09** | Conversión cm ↔ proporción con cifra | comando | 10 cm → `tools\medir.ps1 -Que alto` = 378 ± 2 px; recalcular → 10 ± 0,1 (CA-003-10, CA-003-11) |
-| **PT-10** | Persistencia y escritura atómica | comando | Seis ajustes, reinicio, JSON con los seis; 60 s sin tocar → fecha sin cambios (CA-003-2, CA-003-3, CA-003-4) |
+| **PT-10** | Persistencia y escritura atómica | comando | Cinco ajustes del ⋮ + posición, reinicio, JSON con los seis valores; 60 s sin tocar → fecha sin cambios (CA-003-2, CA-003-3, CA-003-4) |
 | **PT-14** | Contraste del tema oscuro | comando | `tools\medir.ps1 -Que contraste` → 4,5:1 / 3:1 y `solo-color=0` (CA-003-14) |
 | **PT-15** | Foco, teclado y etiquetas | comando + manual | `tools\medir.ps1 -Que foco` + `Tab`/`Esc` (CA-003-15, CA-003-16) |
 | **PT-20** | JSON corrupto se respalda y se recupera | comando | `Set-Content config.json "basura{"` → reabrir → `.bak-*` y JSON válido (CA-003-13) |
 | **PT-28** | Instancia huérfana conserva su posición | comando | Renombrar la carpeta de un pack usado, reabrir, `Get-Content config.json` → fila en `instancias_huerfanas` con su `x`/`y`; restaurar la carpeta y reabrir → vuelve |
-| **PT-29** | Campos desconocidos se conservan (Q-05) | comando | Añadir a mano `"campo_futuro": 1` en una instancia, cambiar el tamaño desde el ⋮ y releer el JSON | `campo_futuro` sigue ahí |
+| **PT-29** | Campos desconocidos se conservan (Q-05) | comando | Añadir a mano `"campo_futuro": 1` en una instancia, cambiar el tamaño desde el ⋮ y releer el JSON → `campo_futuro` sigue ahí |
 
 **Regla de cierre de esta ficha:** los CAs de contraste, foco y cm son **comando** y se pega su salida; los de
 aspecto (que el panel se vea y no tape otra mascota) son **manual**. Nada «verde» sin haberlo corrido en pc.

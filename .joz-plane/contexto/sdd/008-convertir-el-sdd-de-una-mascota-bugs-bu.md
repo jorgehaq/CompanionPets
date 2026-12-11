@@ -1,7 +1,8 @@
 # SDD — Motor de mascotas de escritorio para Windows 11 (CompanionPets)
 
-> Estado: **redactado** (paso 010). Las secciones 1–18 tienen cuerpo; las fichas de feature se completan en el
-> paso 011 y la tabla de trazabilidad se revisa en el 012. No se implementa nada hasta que Jorge apruebe.
+> Estado: **redactado y trazado** (pasos 010–012). Las secciones 1–18 tienen cuerpo, las cinco fichas están
+> enlazadas y §16 recorre el requerimiento frase por frase con sus huecos y contradicciones cerrados. No se
+> implementa nada hasta que Jorge apruebe (§18).
 > Nombre provisional de la app: **CompanionPets** (D29, sin confirmar). `%APPDATA%\CompanionPets\`,
 > ejecutable `CompanionPets.exe`. Si Jorge elige otro, el cambio se hace en una sola pasada (ver §17).
 > Fuentes: [requerimiento desglosado](../002-requerimiento-desglosado.md) (actores, acciones M/U/W/P, dudas
@@ -30,7 +31,7 @@
 | 13 | [Empaquetado y ejecución en pc](#13-empaquetado-y-ejecución-en-pc) | build en pc, `.exe`/`.msi`, paquete de packs, arranque con Windows, antivirus | redactado |
 | 14 | [Plan de pruebas](#14-plan-de-pruebas) | qué es comando, qué es acción manual y cómo se mide la RAM por mascota | redactado |
 | 15 | [Riesgos](#15-riesgos) | click-through y ventanas transparentes · RAM con N ventanas · always-on-top · packs mal formados · nombre a medio camino | redactado |
-| 16 | [Trazabilidad](#16-trazabilidad) | frase del requerimiento → dónde se cubre | redactado |
+| 16 | [Trazabilidad](#16-trazabilidad--frase-del-requerimiento--dónde-se-cubre) | frase del requerimiento → dónde se cubre, con huecos, descartes y contradicciones cerradas | redactado |
 | 17 | [Por confirmar](#17-por-confirmar-y-decisiones-previas-a-implementar) | las D que sigan abiertas al cierre | redactado |
 | 18 | [Qué revisa y aprueba Jorge](#18-qué-revisa-y-aprueba-jorge) | las decisiones que él debe firmar | redactado |
 
@@ -293,7 +294,7 @@ comando o manual está en §14 y en la ficha correspondiente.
 | ID | Requisito | Criterio de aceptación |
 |---|---|---|
 | **RF-013** | Una ventana por instancia, **transparente, sin bordes, sin barra de título y sin sombra del SO** (D19). | El escritorio y las ventanas de detrás se ven a través del área vacía; no hay marco ni sombra; el rect de la ventana coincide con el del contenido. |
-| **RF-014** | **Click-through por píxel**: donde el PNG es transparente, el clic pasa a la ventana de detrás. Solo el cuerpo del personaje y el ⋮ son interactivos. | Con una ventana debajo de la mascota, pulsar en una esquina transparente activa la ventana de detrás y **no** abre el panel. |
+| **RF-014** | **Click-through por píxel**: donde el PNG es transparente, el clic pasa a la ventana de detrás. Solo el cuerpo del personaje, el ⋮ y el panel abierto son interactivos. | Con una ventana debajo de la mascota, pulsar en una esquina transparente activa la ventana de detrás y **no** abre el panel. |
 | **RF-015** | Arrastre 1:1: clic izquierdo sostenido sobre el cuerpo mueve la ventana pegada al cursor, sin salto ni desplazamiento relativo; al soltar, se queda donde está. | Arrastrar 200 × 120 px → la ventana se desplaza 200 × 120 (±1 px) y no cambia de tamaño. |
 | **RF-016** | Memoria de posición: la instancia vuelve a su `x`, `y` y monitor al reabrir. Con el monitor desconectado, se recoloca en el primario y **no se pierde la posición original** (D30). | Mover, salir, reabrir → mismas coordenadas (±0 px). Desconectar el monitor → la mascota aparece en el primario; al reconectarlo, vuelve a su sitio. |
 | **RF-017** | **Tamaño en cm por instancia**: presets 5 / 10 / 20 y slider continuo 5–20 en pasos de 1 cm; afecta al tamaño del personaje en pantalla, no a la calidad del dibujo (D23, D24). | Mover el slider de 10 a 15 → el alto visible pasa de ≈378 px a ≈567 px en una pantalla de 1080 px útiles; se mide el PNG renderizado (±2 px) y se recalcula el cm (§8.4). |
@@ -316,17 +317,20 @@ comando o manual está en §14 y en la ficha correspondiente.
 | ID | Requisito | Criterio de aceptación |
 |---|---|---|
 | **RF-026** | **Panel ⋮ por mascota** con seis controles: personaje, tamaño en cm, ritmo, opacidad, siempre encima, y la acción «Quitar esta mascota». Se abre con clic corto sobre el cuerpo o con el botón ⋮. | El panel de una mascota muestra los seis controles, todos con etiqueta textual; no aparece ningún ajuste de otra mascota. |
-| **RF-027** | **Panel global mínimo** en la bandeja del sistema con dos entradas: «Añadir mascota» y «Arrancar con Windows». Nada más. | El icono de la bandeja abre un menú con exactamente esas dos entradas (más «Salir», ver RF-032) y desde ahí se añade una mascota. |
+| **RF-027** | **Panel global mínimo** en la bandeja del sistema con dos entradas propias: «Añadir mascota» y «Arrancar con Windows», más «Salir» (RF-032). Ningún otro ajuste. | El icono de la bandeja abre un menú con exactamente esas tres entradas —dos de ajuste y «Salir»— y desde ahí se añade una mascota. |
 | **RF-028** | **Arranque con Windows** conmutable; al activarlo se crea la entrada de inicio de sesión y al desactivarlo **desaparece**, sin dejar entrada huérfana. | Activar → reiniciar sesión → aparece. Desactivar → reiniciar sesión → no aparece y no queda entrada en el registro ni en el Programador de tareas. |
 | **RF-029** | **Cero red**: el proceso no abre conexiones salientes (ni telemetría, ni comprobación de actualizaciones, ni fuentes remotas). | `Get-NetTCPConnection` filtrado por el PID de la app durante 5 min → cero conexiones salientes establecidas. |
 | **RF-030** | **Persistencia versionada**: todo el estado vive en `%APPDATA%\CompanionPets\config.json` con `schema_version`, `instancias[]` y los ajustes globales. Escritura **atómica** (`.tmp` + rename) y nunca en cada frame: se escribe al cambiar un valor y al soltar un arrastre. | Cambiar cualquier ajuste, cerrar y reabrir → el valor se mantiene y el JSON en disco lo refleja. Durante 60 s sin tocar nada, la fecha de modificación del JSON no cambia. |
 | **RF-031** | **Recuperación**: si el JSON está corrupto, ilegible o con valores fuera de rango, la app arranca con valores por defecto, deja copia `config.json.bak-<timestamp>` y sigue. Si no hay permisos de escritura, funciona en memoria y avisa una vez. | Corromper el JSON a mano → reabrir → arranca con valores por defecto sin error visible y existe ≥ 1 `.bak-*`. |
-| **RF-032** | **Salir** cierra el proceso entero, sin diálogo de confirmación y sin dejar icono ni ventana huérfana; también se cierra desde cada ⋮. | Tras «Salir», la app no aparece en el Administrador de tareas y no queda icono en la bandeja. |
+| **RF-032** | **Salir** cierra el proceso entero, sin diálogo de confirmación y sin dejar icono ni ventana huérfana. La única puerta es la bandeja: el ⋮ de una mascota no ofrece ajustes globales (§9.2). | Tras «Salir», la app no aparece en el Administrador de tareas y no queda icono en la bandeja. |
 | **RF-033** | **Instancia única**: si la app ya corre, un segundo lanzamiento no crea otra mascota; las ventanas existentes se traen al frente **sin robar el foco**. | Lanzar el `.exe` dos veces → sigue habiendo un solo proceso y las mismas mascotas. |
 | **RF-034** | **No roba el foco** al arrancar: las ventanas aparecen sin activarse y el teclado se queda donde Jorge estaba escribiendo. El panel sí toma el foco al abrirse. | Con el Bloc de notas en primer plano, arrancar la app → el proceso con el foco sigue siendo el Bloc de notas. |
 
-**Trazabilidad interna:** RF-001…RF-006 → ficha 005 · RF-007…RF-012 y RF-026/027 → ficha 003 ·
-RF-013…RF-019 y RF-033/034 → ficha 001 · RF-020…RF-025 → ficha 002 · RF-028…RF-032 → fichas 003 y 004.
+**Trazabilidad interna.** Cada RF tiene **una** ficha dueña (la que lleva su criterio de aceptación `CA-*`) y,
+si hace falta, una ficha que lo consume. El mapa completo está en la tabla final «Fichas de feature»; el
+resumen: RF-001…RF-006 → 005 · RF-007…RF-011, RF-017, RF-018, RF-021, RF-026, RF-027, RF-030…RF-032 → 003 ·
+RF-012…RF-016, RF-019, RF-033, RF-034 → 001 · RF-020, RF-022…RF-025 → 002 · RF-028 y RF-029 → 004. Comprobación: ningún RF se queda
+sin ficha y ninguna ficha cita un RF que no exista (§16).
 
 ## 7. Requisitos no funcionales
 
@@ -363,8 +367,8 @@ un proceso de render de WebView2 por ventana):
 | Punto | Qué se mide | Objetivo propuesto |
 |---|---|---|
 | `base` | App viva con **0 mascotas** (solo bandeja) | ≤ 60 MB |
-| `por-mascota` | Diferencia entre 1 y 10 mascotas, dividida entre 9 | ≈ 20–40 MB (estimación de D19) |
-| Meta operativa | **10 mascotas** (techo) en reposo | ≤ 400 MB |
+| `por-mascota` | `(total_10 − total_0) / 10` — la misma fórmula que usa PT-11 | ≈ 20–40 MB (estimación de D19) |
+| Meta operativa | **10 mascotas** (techo) en reposo | 60 + 10 × (20…40) = **260–460 MB**; el objetivo firme lo fija PT-11 (Q-02) |
 
 Los tres números son **propuesta de partida, no umbral aprobado**: se fijan con la primera medición en pc
 (PT-11) y después se escriben aquí como cifra firme. `(por confirmar: umbrales definitivos los fija Jorge.)`
@@ -382,6 +386,7 @@ y **arranque** (inicio con Windows, instancia única, bandeja).
 
 Ningún archivo de código pasa de **~400 líneas**; si crece, se parte por responsabilidad antes de seguir. La
 lógica de negocio (validación del manifest, defaults, conversión cm ↔ proporción) **no vive en el HTML**.
+Es un criterio del proyecto entero, no de una ficha: se comprueba una vez con **PT-38**.
 
 ### RNF-TAMANO — Ejecutable 5–10 MB
 
@@ -453,7 +458,8 @@ Un único archivo, **siempre con `schema_version`** (D33). Nombre de carpeta pro
       "opacidad": 1.0,
       "siempre_encima": true
     }
-  ]
+  ],
+  "instancias_huerfanas": []
 }
 ```
 
@@ -461,6 +467,7 @@ Un único archivo, **siempre con `schema_version`** (D33). Nombre de carpeta pro
 |---|---|---|---|---|
 | `schema_version` | entero | `1` | `1` | Mayor que el soportado → se avisa una vez y se usan defaults **sin sobrescribir** el archivo (no se destruye lo que no se entiende) |
 | `arranque_con_windows` | booleano | `false` | `true`/`false` | No booleano → defecto, y se **reconcilia con la entrada real del SO** |
+| `instancias_huerfanas` | lista de objetos con la misma forma que `instancias[]` | `[]` | 0…N objetos | No es lista → se ignora. Guarda las filas cuyo `personaje` no existe hoy, con su `x`/`y`/`monitor` intactos; al volver el pack, la fila vuelve a `instancias[]` (RF-016, PT-28) |
 | `instancias` | lista | una instancia del pack de fábrica en el centro | 0…10 objetos | No es lista → se usa el defecto. Más de 10 → se recortan las sobrantes al final (se avisa) |
 | `instancias[].id` | string uuid | se genera | único, no vacío | Duplicado o vacío → se genera un uuid nuevo para la segunda y las siguientes |
 | `instancias[].nombre` | string | `null` | libre, ≤ 40 caracteres | Se recorta; vacío → `null` (se muestra el `nombre` del pack) |
@@ -596,6 +603,9 @@ son las tres superficies con las que Jorge interactúa y el contrato entre front
 - **Clic vs. arrastre:** si el botón se suelta con ≤ 4 px de desplazamiento y en ≤ 250 ms, es clic y abre el
   panel; si se mueve más, es arrastre. Los umbrales se ajustan en la primera prueba en pc.
 - **⋮** en la esquina superior derecha del personaje: visible al pasar el ratón y siempre con el panel abierto.
+- **Con el panel abierto la ventana crece** hasta contenerlo (personaje + 280 px de panel) y vuelve al rect del
+  dibujo al cerrarlo. La superficie añadida no es click-through: es el panel. Con el panel cerrado, el rect de
+  la ventana es exactamente el del dibujo (CA-001-2 se mide así).
 - No hay barra de título, ni botón de cerrar del SO, ni menú contextual.
 
 ### 9.2 Panel ⋮ de una mascota
@@ -673,7 +683,7 @@ Quitarla es cerrar su ventana; el fallo de una no arrastra a las demás; el arra
 el SO por ventana, no un cálculo propio sobre una superficie enorme.
 
 **Coste declarado, que se acepta a sabiendas.** WebView2 abre un proceso de render por ventana: del orden de
-20–40 MB por mascota (a medir, RNF-RAM). Con el techo de 10 eso es la diferencia entre ~60 MB y ~400 MB en
+20–40 MB por mascota (a medir, RNF-RAM). Con el techo de 10 eso es la diferencia entre ~60 MB y 260–460 MB en
 reposo, y es la razón de que el techo exista y de que la RAM se exprese como «base + N × por-mascota».
 
 **Alternativa descartada: (B) una sola ventana a pantalla completa que pinta todas las mascotas y se hace
@@ -942,7 +952,7 @@ haberlo corrido en pc**; lo que no se pueda probar se marca «sin verificar», n
 | **PT-07** | Pack roto no tumba la app | comando | Copiar una carpeta con `manifest.json` inválido → `Get-Process -Name CompanionPets` responde y el panel global muestra el motivo `PK-0x` |
 | **PT-08** | Techo de 10 instancias | comando + manual | Añadir 11 → `(Get-Content "$env:APPDATA\CompanionPets\config.json" \| ConvertFrom-Json).instancias.Count` → `10`, y el panel global dice el motivo |
 | **PT-09** | Conversión cm ↔ proporción con cifra | comando | Poner 10 cm, `tools\medir.ps1 -Que alto -Instancia <id>` → 378 ± 2 px en pantalla de 1080 px útiles; recalcular cm → 10 ± 0,1 |
-| **PT-10** | Persistencia y escritura atómica | comando | Cambiar seis ajustes, reiniciar → `(Get-Content …).instancias` con los seis valores; esperar 60 s sin tocar nada → la fecha de modificación del JSON no cambia |
+| **PT-10** | Persistencia y escritura atómica | comando | Cambiar los cinco ajustes del ⋮ y mover la mascota, reiniciar → `(Get-Content …).instancias` con los **seis valores** (personaje, tamaño, ritmo, opacidad, siempre encima, posición); esperar 60 s sin tocar nada → la fecha de modificación del JSON no cambia |
 | **PT-11** | **RAM por número de mascotas** | comando | `tools\medir.ps1 -Que ram -Mascotas 0`, `-Mascotas 1` y `-Mascotas 10` → suma de `WorkingSet64` de todos los procesos de la app; se escribe la terna `base` / `+9` / `total` en §7 |
 | **PT-12** | CPU en reposo con 10 mascotas | comando | `Get-Counter '\Process(CompanionPets*)\% Processor Time'` durante 60 s → media ≤ 3 % |
 | **PT-13** | Ejecutable 5–10 MB | comando | `(Get-Item .\src-tauri\target\release\CompanionPets.exe).Length / 1MB` → entre 5 y 10 |
@@ -967,6 +977,11 @@ haberlo corrido en pc**; lo que no se pueda probar se marca «sin verificar», n
 | **PT-32** | Prioridad del pack de usuario sobre el de fábrica | comando | Duplicar `bugs-bunny` en la carpeta de usuario → `tools\medir.ps1 -Que packs -Id bugs-bunny` lista **una** entrada, la de usuario (RF-001, D20) |
 | **PT-33** | Los diez códigos `PK-*` con su texto | comando | Batería de packs de prueba, uno por código → `tools\medir.ps1 -Que descartes` imprime una línea por caso con `<carpeta>` y el texto de §11.3 |
 | **PT-34** | Catálogo sin descartados y con miniatura | comando + manual | `tools\medir.ps1 -Que catalogo` y abrir «Añadir mascota» en la bandeja → los descartados no aparecen (RF-003) |
+| **PT-35** | La instancia es la unidad: dos del mismo personaje, con valores distintos | comando | Crear dos instancias de `bugs-bunny`, poner una a 5 cm y otra a 15 cm en sitios distintos, reabrir → `tools\medir.ps1 -Que instancias` imprime dos filas con `id` distintos y cada una con sus valores (RF-008) |
+| **PT-36** | Independencia entre instancias: ritmo, opacidad y siempre encima no se contagian | comando | Con tres mascotas, cambiar ritmo y opacidad de la primera y apagar su «siempre encima» → `tools\medir.ps1 -Que instancias` muestra la primera con los valores nuevos y las otras dos intactos (RF-007, RF-019, RF-021) |
+| **PT-37** | Los dos paneles tienen lo suyo y nada más | comando + manual | `tools\medir.ps1 -Que panel -Instancia <id>` → seis controles del ⋮ y ningún ajuste global; `tools\medir.ps1 -Que bandeja` → «Añadir mascota», «Arrancar con Windows», «Salir» y nada más (RF-026, RF-027) |
+| **PT-38** | ~400 líneas por archivo (RNF-ESTRUCTURA) | comando | `Get-ChildItem .\src,.\src-tauri\src -Recurse -Include *.ts,*.tsx,*.rs \| ForEach-Object { [pscustomobject]@{ F=$_.FullName; N=(Get-Content $_).Count } } \| Where-Object { $_.N -gt 400 }` → no imprime ningún archivo. Es del proyecto entero, no de una ficha |
+| **PT-39** | La opacidad es del personaje, no del panel | comando | Bajar una instancia a 0,35 y correr `tools\medir.ps1 -Que alpha -Instancia <id> -Panel abierto` → el personaje con alfa ≈ 0,35 y el panel con alfa 1,0 (RF-021) |
 
 **Cómo se mide la RAM por mascota (detalle de PT-11).** No basta con mirar el Administrador de tareas a ojo:
 
@@ -979,8 +994,8 @@ haberlo corrido en pc**; lo que no se pueda probar se marca «sin verificar», n
 **La herramienta es una sola.** `tools\medir.ps1` recibe qué medir (`-Que`) y no se escribe una herramienta por
 ficha ni por etapa: once criterios de arriba la usan y todos deben funcionar con el mismo archivo.
 
-**Criterios que quedan como «manual» y nunca como «verde»:** PT-05(b), PT-19, PT-21, PT-22, y la parte visual de
-cualquier medición que se haga sobre captura.
+**Criterios que quedan como «manual» y nunca como «verde»:** PT-05(b), PT-19, PT-21, PT-22, PT-24 (cuando no
+haya dos pantallas), PT-31 y la parte visual de cualquier medición que se haga sobre captura.
 
 ## 15. Riesgos
 
@@ -989,7 +1004,7 @@ cualquier medición que se haga sobre captura.
 | **R-01** | La transparencia se ve negra o con borde fantasma según drivers y tarjeta gráfica | Media | Alto | Probarlo en pc desde el primer día con un rectángulo de prueba; plan B: ventana con recorte por región o color clave |
 | **R-02** | El click-through por píxel no es exacto y la mascota se «come» clics de lo que hay debajo (o no deja pulsarla) | Media | Alto | El hit-test se resuelve en el cascarón con la máscara alfa del PNG de la base; **umbral de tolerancia + N px** alrededor de la silueta, ajustable. Probar con el navegador debajo desde la primera tarea de la ficha 001 |
 | **R-03** | Antivirus/SmartScreen marca el `.exe` sin firmar | Media | Medio | Documentar el aviso (PT-21); no prometer instalación silenciosa |
-| **R-04** | La RAM se dispara con N ventanas: 10 procesos de render son la diferencia entre 60 MB y 400 MB | **Alta** | Alto | Es el riesgo central de D19. Medir con 1 y con 10 **antes** de dar la cadena por buena (PT-11) y, si el total no es aceptable, reabrir D19 hacia la ventana única |
+| **R-04** | La RAM se dispara con N ventanas: 10 procesos de render son la diferencia entre 60 MB y 260–460 MB | **Alta** | Alto | Es el riesgo central de D19. Medir con 1 y con 10 **antes** de dar la cadena por buena (PT-11) y, si el total no es aceptable, reabrir D19 hacia la ventana única |
 | **R-05** | «Siempre encima» no gana a apps a pantalla completa exclusiva (juegos, vídeo) | Alta | Bajo | Aceptado como límite del SO; se documenta en el README |
 | **R-06** | Un pack mal formado impide arrancar o deja una mascota invisible | Media | Alto | Validación estricta con motivo (`PK-01`…`PK-10`), descarte sin bloquear (RF-002) y la instancia huérfana conservada en `instancias_huerfanas` |
 | **R-07** | Los cm engañan: 20 cm es el 70 % de una pantalla de 1080 px y en un monitor pequeño la mascota no cabe | Media | Medio | El ⋮ muestra el cm resultante; el tamaño se guarda como proporción (no se sale de la pantalla) y se recorta al 95 % del alto útil |
@@ -1000,27 +1015,104 @@ cualquier medición que se haga sobre captura.
 | **R-12** | Diez mascotas en pantalla se vuelven un circo (estorban, tapan el trabajo) | Media | Bajo | Techo de 10, opacidad por instancia y always-on-top conmutable por instancia: las tres salidas están en el ⋮ |
 | **R-13** | El `config.json` crece con basura de versiones futuras y alguna migración pierde posiciones | Baja | Medio | `schema_version` desde el día uno, migración documentada y respaldo `.bak` antes de migrar |
 
-## 16. Trazabilidad
+## 16. Trazabilidad — frase del requerimiento → dónde se cubre
 
-Recorrido **frase por frase** del encargo de esta cadena. Cada línea dice dónde queda cubierta: sección del
-SDD, ficha y prueba. Ninguna frase queda sin destino. (La tabla se revisa y completa en el paso 012 con el texto
-en bruto completo; aquí va la del encargo.)
+Recorrido **frase por frase**, cerrado en el paso 012. Cada línea dice dónde queda cubierta —sección del SDD,
+ficha, prueba— o, si queda fuera, **por qué**. Dos recorridos: el encargo de esta cadena (§16.1) y el
+requerimiento en bruto del chat (`consolidados/001-Mascota Bugs Bunny en Windows.md`, §16.2). §16.3 conserva lo
+que se descartó con su motivo y §16.4 las contradicciones que este paso encontró y cerró.
+
+### 16.1 El encargo de esta cadena
 
 | Frase del requerimiento | Dónde se cubre | Ficha | Prueba |
 |---|---|---|---|
-| «catálogo de personajes por packs declarativos» | §5, §6.1 (RF-001…RF-006), §11 | 005 | PT-06, PT-07 |
+| «catálogo de personajes por packs declarativos» | §5, §6.1 (RF-001…RF-006), §11 | 005 | PT-06, PT-07, PT-33 |
+| «un personaje es un pack declarativo (carpeta con manifest.json + sprites + acciones y personalidad), no código» | §5, §10.3, §11.1, §11.2 | 005 | PT-33 |
+| «añadir personaje = añadir carpeta, sin recompilar» | §6.1 (RF-001), §10.5, CU-09 (§4) | 005 | PT-06, PT-32 |
+| «las acciones típicas (parpadeo, zanahoria, mirar-reloj) son entradas del manifest» | §6.1 (RF-005), §10.4, §11.2 | 002, 005 | PT-06 |
 | «Bugs Bunny primero» | §11.4, RF-023 | 002, 005 | PT-05 |
 | «después otros como el burro de Shrek con sus propias acciones» | §11.5, RF-005 | 005 | PT-06 |
+| «la personalidad de Bugs Bunny es la ya aprobada … no se toca» | §6.4 (RF-023), §11.4, D17 | 002 | PT-05 |
+| «la unidad deja de ser la mascota y pasa a ser la instancia de un personaje» | §1, §2, §5, §6.2 (RF-007, RF-008), §8.1 | 003 | PT-35 |
+| «N instancias simultáneas, cada una con personaje, posición, tamaño, ritmo y opacidad propios» | §6.2 (RF-007…RF-012), §8.1, §10.2 | 001, 003 | PT-08, PT-36 |
 | «varias mascotas simultáneas en pantalla» | §6.2 (RF-007…RF-012), §10.2 | 001, 003 | PT-08 |
 | «tamaño por mascota en cm (pequeño 5 · mediano 10 · grande hasta 20)» | §6.3 (RF-017, RF-018), §8.4 | 003 | PT-09 |
 | «ajustable desde el panel ⋮ de cada una» | §6.5 (RF-026), §9.2 | 003 | PT-15 |
+| «el tamaño se guarda como proporción de la altura de pantalla con equivalencia en cm» | §8.1, §8.4 | 003 | PT-09 |
+| «documentar la conversión, por qué (el DPI y el EDID del monitor mienten) y cómo se comprueba con una cifra» | §8.4 | 003 | PT-09, CA-003-10 |
+| «panel ⋮ por mascota (personaje, tamaño, ritmo, opacidad, quitar)» | §6.5 (RF-026), §9.2 | 003 | PT-15, PT-37 |
+| «además un ajuste global mínimo (arranque con Windows, añadir mascota)» | §6.5 (RF-027, RF-028), §9.3, D26 | 003, 004 | PT-19, PT-37 |
+| «varias mascotas: documentar los dos caminos y decidir uno con su motivo y su coste; no dejarlo abierto» | §10.2 (D19: una ventana por mascota, con su coste en RAM) | 001, 004 | PT-11 |
 | «arquitectura extensible a funciones futuras (p. ej. mensajes hablados por IA)» | §10.5, §12 | — | — (no se implementa, D28) |
-| «nombre de la app fuera de BugsBunnyPet» | D29, §17 | 004 | — (decisión, no requisito) |
-| «panel global mínimo (arranque con Windows, añadir mascota)» | §6.5 (RF-027, RF-028), §9.3 | 003, 004 | PT-19 |
-| «RAM baja, redefinida por número de mascotas» | §7 RNF-RAM | 004 | PT-11 |
-| «tema oscuro con contraste medido» | §7 RNF-TEMA | 003 | PT-14 |
-| «un pack no ejecuta código» | §6.1 (RF-004), §11.2 | 005 | PT-07 |
-| «personalidad de Bugs intacta» | §6.4 (RF-023), §11.4 | 002 | PT-05 |
+| «documentar el punto de extensión «hablar» SIN implementarla» | §12.1, §12.2, §12.3 | — | — (contrato, no código) |
+| «nombre de la app fuera de BugsBunnyPet» | D29, §17 Q-01 | 004 | CA-004-12 |
+| «tema oscuro del panel con contraste medido (4,5:1 / 3:1)» | §7 RNF-TEMA | 003 | PT-14 |
+| «separación por responsabilidades y ~400 líneas por archivo» | §7 RNF-ESTRUCTURA, §10.6 | todas | PT-38 |
+| «RAM baja, redefinida por número de mascotas, no con la cifra de una sola» | §7 RNF-RAM | 004 | PT-11 |
+| «NO implementar nada: solo documentación» | Todo el documento; §3.1 «Documentación» | — | — (la cadena termina aquí) |
+
+### 16.2 El requerimiento en bruto (consolidado 001 del chat)
+
+| Frase del requerimiento | Dónde se cubre | Ficha | Prueba |
+|---|---|---|---|
+| «una app de escritorio en Windows 11» | RNF-PLATAFORMA, §3.1/§3.2 | 004 | PT-13 |
+| «un Bugs Bunny de cuerpo entero, parado con los brazos cruzados» | RF-023, §11.4 | 002 | PT-05 |
+| «se queda quieto con los brazos cruzados y cara de aburrimiento» | RF-023 (pose base), §11.4 | 002 | PT-05 |
+| «respira y se balancea unos píxeles» | RF-023, `personalidad.respiracion` (§11.2) | 002 | PT-27 |
+| «parpadea cada 3–7 s (unos 120 ms)» | RF-023, §11.4 | 002 | PT-05, CA-002-1 |
+| «cada 20–60 s se lleva una zanahoria a la boca y mastica 1–2 s» | RF-023, §11.4 | 002 | PT-05 |
+| «se arrastra con clic izquierdo y se suelta en cualquier parte» | RF-015, §9.1 | 001 | PT-03 |
+| «recuerda dónde quedó» | RF-016, §8.1 | 001 | PT-04 |
+| «vive siempre encima del resto de ventanas, sin bordes ni barra de título» | RF-013, RF-019 | 001 | PT-01 |
+| «un menú de configuración en tres puntos» | RF-026, §9.2 | 003 | PT-15 |
+| «un ⋮ en una esquina del personaje … o en la bandeja del sistema» | **Los dos** (D3 cambia a dos paneles): ⋮ por mascota (§9.2) y bandeja (§9.3) | 003 | PT-15, PT-37 |
+| «tamaño del conejo» en el panel | RF-017, §9.2 | 003 | PT-09 |
+| «frecuencia de parpadeo y zanahoria» | **Sustituida** por el `ritmo` por instancia (RF-020): un solo control que escala todas las acciones. Motivo en §8.3 | 002, 003 | PT-26 |
+| «opacidad y siempre-encima» | RF-021, RF-019 | 001, 003 | PT-36, PT-39 |
+| «arrancar con Windows» | RF-028, §9.3 | 004 | PT-19 |
+| «posición (recordar o centrar)» | Se **recuerda siempre** (RF-016). La opción «centrar» queda fuera (§3.2) | 001 | PT-04 |
+| «salir» | RF-032, §9.3 (solo desde la bandeja) | 003 | PT-17 |
+| «todo se guarda en un `.json` en `%APPDATA%`» | RF-030, §8.1 | 003 | PT-10 |
+| «Tauri (recomendada)» y las tres alternativas descartadas | §10.1 (D1) | 004 | PT-13 |
+| «sprites PNG» | §10.4, ficha 002 (sprite sheet) | 002 | PT-25 |
+| «sprites generados con IA» | **Fuera de la app**: el pack trae los PNG ya hechos; generarlos no es función del motor. La coherencia entre poses sí es requisito de recurso | 002 | PT-25 (R-09) |
+| «SVG/CSS dibujado» | **Descartado** (D2): queda un icono plano, no la caricatura. Motivo escrito en ficha 002 | 002 | — |
+| «sprite sheet + CSS steps» | §10.4, ficha 002 (reglas del sheet) | 002 | PT-25 |
+| «la personalidad es el ritmo: pausas largas, cara de espera, impaciencia contenida» | §2, RF-023 | 002 | PT-05 |
+| «sin firma digital: ejecutable propio y listo» | §3.2, §13 | 004 | PT-21 |
+| «un ejecutable sin firmar puede dar aviso del antivirus la primera vez» | R-03, §13 (README) | 004 | PT-21, CA-004-11 |
+| «no queda por encima de algunas apps a pantalla completa (juegos)» | R-05, §3.2 | — | — (límite del SO, aceptado) |
+| «cómo se haría: 1 ventana … 2 sprites … 3 zanahoria, arrastre y ⋮ … 4 empaquetar» | Es el orden de las fichas 001 → 002 → 003 → 004 | todas | — |
+| «por confirmar: framework» | **Cerrada**: Tauri (D1) | 004 | — |
+| «por confirmar: sprites de IA o SVG/CSS» | **Cerrada**: sprites PNG (D2) | 002 | — |
+| «por confirmar: tres puntos sobre el personaje o en la bandeja» | **Cerrada**: los dos (D3 + D26) | 003 | — |
+
+### 16.3 Lo que se descartó, con su motivo (no es un hueco: es una decisión)
+
+| Frase o idea del requerimiento | Destino | Motivo |
+|---|---|---|
+| «frecuencia de parpadeo y zanahoria» ajustable por acción | RF-020 (`ritmo` por instancia) | Un control por acción multiplica el panel y permite romper la personalidad aprobada (D17); un solo ritmo escala todo sin tocar los tiempos por frame (§8.3) |
+| «posición (recordar o centrar)» como elección | RF-016: siempre recuerda | La app recoloca sola si el monitor desaparece (§8.1); un botón «centrar» es una acción más en el ⋮ sin uso, apuntada como Q-10 |
+| Sprites «generados con IA» | Fuera: no es función de la app | El motor reproduce packs; producir el dibujo es trabajo del autor del pack (R-09 vigila la coherencia) |
+| SVG/CSS como forma de dibujo | Descartado en D2 | Un SVG/CSS da un icono plano que respira, no la caricatura (§2, ficha 002) |
+| Editor de sprites o tienda de packs | §3.2 | Otra app y otro producto |
+| Nombre libre por mascota (D18) | Campo `nombre` aceptado en el JSON, **sin control en esta entrega** (§8.1, Q-10) | No lo pidió el encargo; el ⋮ ya tiene seis controles y cada uno cuesta panel y prueba |
+
+### 16.4 Contradicciones encontradas y cerradas en este paso
+
+| Qué se contradecía | Quién decía qué | Resolución |
+|---|---|---|
+| «Salir» desde el ⋮ | RF-032 y la ficha 003 (flujo y CA-003-17) lo daban por hecho; §9.2 y la tabla del ⋮ decían que el ⋮ no tiene nada global | **Salir solo desde la bandeja.** RF-032 y la ficha 003 corregidos; CA-003-17 pasa a comprobar que el ⋮ **no** ofrece nada global |
+| «Dos entradas, nada más» en la bandeja | RF-027 lo decía y su propio criterio añadía «Salir» | RF-027: dos entradas propias **más** «Salir» (RF-032) |
+| El panel de 280 px no cabe en la ventana | §9.1 y CA-001-2 exigían que el rect fuera el del dibujo; §9.2 ancla un panel de 280 px junto al personaje | La ventana **crece** mientras el panel está abierto y vuelve al rect del dibujo al cerrarlo; CA-001-2 se mide con el panel cerrado |
+| «Interactivos: el cuerpo y el ⋮» | RF-014 no mencionaba el panel | RF-014: cuerpo, ⋮ **y el panel abierto** |
+| Cálculo de la RAM por mascota | RNF-RAM dividía entre 9; el detalle de PT-11, entre 10 | Una sola fórmula: `(total_10 − total_0) / 10`, coherente con `base + N × por-mascota` (PT-11) |
+| 10 mascotas «≤ 400 MB» con 60 + 10 × (20–40) | La suma da 260–460 MB | Se escribe el intervalo real y el objetivo se fija con PT-11 (Q-02); §18 actualizado |
+| «Seis ajustes persistidos» cambiando «los seis controles» del ⋮ | El sexto control es «Quitar», que no se cambia | Los seis valores persistidos son **cinco del ⋮ + la posición**; CA-003-2 y PT-10 lo dicen así |
+| `instancias_huerfanas` se usaba pero no existía en el esquema | RF-016, PT-28, R-06 y la ficha 003 la citaban; §8.1 no la declaraba | Añadida al `config.json` de §8.1 (esquema, ejemplo y tabla de validación) y a la de la ficha 003 |
+| El ritmo en el manifest de ejemplo | La ficha 002 escribía `rápido` con tilde como valor del JSON | Valores del JSON sin tilde (`lento` · `normal` · `rapido`); la tilde es solo de la etiqueta en pantalla |
+| La guía de lectura numeraba mal | `003-como-leer-el-sdd.md` mandaba a «§5 RF → §6 RNF → §15 qué apruebas» | Corregido a §6 RF → §7 RNF → §17 por confirmar → §18 qué apruebas |
+| «Qué es» y glosario de la carpeta | `001-decisiones-del-proyecto.md` describía una sola mascota; el glosario no tenía pack, instancia, acción ni proporción | Ambos corregidos: el proyecto es el motor; el glosario gana los cuatro términos |
 
 ## 17. Por confirmar y decisiones previas a implementar
 
@@ -1035,6 +1127,7 @@ en bruto completo; aquí va la del encargo.)
 | **Q-07** | **Umbrales de clic vs. arrastre** (≤ 4 px / ≤ 250 ms) y **tolerancia del hit-test** (+N px) | se ajustan midiendo en pc | Ficha 001 |
 | **Q-08** | **Nombre del archivo del SDD**: sigue arrastrando el slug del plan (`008-convertir-el-sdd-de-una-mascota-bugs-bu.md`). Renombrarlo ahora rompe los enlaces de las fichas y de las tareas 011–013 | Jorge / cierre de la cadena | Paso 013 |
 | **Q-09** | **Los 20 cm en pantallas pequeñas**: si en un monitor de 1080 px útiles «grande» debe seguir siendo 20 cm (70 % del alto) o recortarse a un máximo proporcional | **Jorge** | Al aprobar el SDD (§18) |
+| **Q-10** | **Dos campos que el JSON acepta y el panel no ofrece**: `nombre` por mascota (D18) y una acción «centrar» que sustituiría a «recordar posición». Hoy no hay control para ninguno; el ⋮ tiene seis y no se toca sin su palabra (§16.3) | **Jorge** | Al aprobar el SDD (§18). Si dice que sí, es una tarea de la ficha 003 |
 
 **Cerradas y no se reabren en esta cadena:** D1 (Tauri), D2 (sprites PNG), D17 (parpadeo 3–7 s / 120 ms,
 zanahoria 20–60 s / 1–2 s), D19 (ventana por mascota), D20 (dos rutas de packs), D21 (contrato cerrado),
@@ -1054,8 +1147,8 @@ de estos.
 3. **La personalidad de Bugs, ahora como contenido del pack.** Las cifras no cambian (D17); lo que se aprueba
    es que pasen a estar en un `manifest.json` en lugar de en el código.
 4. **El coste de la multiventana (D19).** Una ventana por mascota, con ~20–40 MB por mascota y un techo de 10:
-   hasta ~400 MB en reposo en el peor caso. Se aprueba el coste **o** se cambia de arquitectura aquí, no
-   después.
+   entre 260 y 460 MB en reposo en el peor caso (§7 RNF-RAM; el objetivo firme lo fija la medición PT-11). Se
+   aprueba el coste **o** se cambia de arquitectura aquí, no después.
 5. **El tamaño en cm y su trampa** (Q-09): 5 / 10 / 20 cm con 20 cm = 70 % del alto de una pantalla de 1080 px,
    y el cm cambiando al mover la mascota entre monitores de distinta resolución. Es deliberado y hay que
    firmarlo.
@@ -1075,3 +1168,11 @@ Con esos seis puntos firmados, el SDD se considera aprobado y se pasa a implemen
 | 003 | [configuracion-y-persistencia](features/003-configuracion-y-persistencia.md) | `config.json` con `instancias[]`, panel ⋮ por mascota, panel global mínimo, tema oscuro medido | RF-007, RF-008, RF-009, RF-010, RF-011, RF-017, RF-018, RF-021, RF-026, RF-027, RF-030, RF-031, RF-032 |
 | 004 | [empaquetado-y-arranque](features/004-empaquetado-y-arranque.md) | Build en pc, `.exe`/`.msi`, paquete de packs, arranque con Windows, RAM con 1 y 10 mascotas | RF-028, RF-029, RNF-RAM, RNF-TAMANO, RNF-RENDIMIENTO |
 | 005 | [catalogo-de-packs-de-personajes](features/005-catalogo-de-packs-de-personajes.md) | Pack declarativo, descubrimiento, validación y rechazo con motivo, catálogo, Bugs y el burro de Shrek | RF-001, RF-002, RF-003, RF-004, RF-005, RF-006 |
+
+**Cierre de la trazabilidad (paso 012).** Se recorrieron el encargo de la cadena (§16.1) y el requerimiento en
+bruto del chat (§16.2): **55 frases con destino** (24 del encargo, 31 del texto en bruto), **6 descartes con su
+motivo** (§16.3) y **11 contradicciones cerradas** (§16.4). Los huecos que aparecieron al recorrer —`Salir`
+dentro del ⋮, la ventana que debe crecer para el panel, `instancias_huerfanas` sin declarar en el esquema, la
+fórmula de RAM que dividía entre 9 y entre 10, los «seis ajustes» que no eran seis y el ritmo con tilde en el
+JSON— quedaron corregidos en los archivos afectados, no anotados. Lo que no se cubre y no es un hueco está en
+§3.2 (no-objetivos) y §16.3 (descartes); lo que espera la firma de Jorge, en §17 y §18.

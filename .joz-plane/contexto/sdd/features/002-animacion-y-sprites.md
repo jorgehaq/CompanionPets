@@ -41,7 +41,8 @@ como datos, y el **consumo en reposo**: la animación no puede mantener la CPU d
 7. **Avance de frames**: con sprite sheet y CSS (`steps()`), o con temporizadores declarados. **Nunca** con un
    `requestAnimationFrame` continuo (RF-025).
 8. **Cambio de ritmo** en el ⋮: se cancelan y se reprograman los temporizadores de **esa** instancia con el
-   factor nuevo (`lento` < `normal` < `rapido`). Las demás instancias no se tocan.
+   factor nuevo. Las demás instancias no se tocan. Los tres valores del JSON son `lento` · `normal` · `rapido`
+   (sin tilde, §8.1 del SDD); las tildes son de la etiqueta en pantalla.
 9. **Cambio de personaje** en el ⋮ (ficha 003): se paran los temporizadores viejos, se cargan las acciones del
    pack nuevo y se reprograman desde cero. Posición, tamaño y opacidad se conservan (RF-010).
 10. **Quitar la instancia**: se cancelan todos sus temporizadores y su respiración. Nada queda corriendo.
@@ -62,8 +63,8 @@ cual**; el motor no los conoce.
 parpadeo con `duracion_frame_ms: 120` en el frame de ojo cerrado; `cada_min_s: 20` / `cada_max_s: 60` para la
 zanahoria con una masticación de 1–2 s.
 
-**Ritmo** (`lento` · `normal` · `rápido`): escala **a la vez** los intervalos de todas las acciones de esa
-mascota. Los tiempos por frame no cambian (un parpadeo sigue tardando 120 ms cerrado); lo que cambia es cada
+**Ritmo** (`lento` · `normal` · `rapido` en el JSON; «Rápido» en el panel): escala **a la vez** los intervalos
+de todas las acciones de esa mascota. Los tiempos por frame no cambian (un parpadeo sigue tardando 120 ms cerrado); lo que cambia es cada
 cuánto ocurre.
 
 **Acciones genéricas (D22).** El `tipo` es informativo. Solo tres consecuencias hoy: `loop` se queda,

@@ -38,7 +38,7 @@ comporta la ventana que contiene el dibujo.
    `background: transparent`.
 5. **Hit-test.** El cascarón calcula la máscara alfa del PNG base y hace `set_ignore_cursor_events(true)` en
    las zonas por debajo del umbral de opacidad, con una tolerancia de +N px alrededor de la silueta (Q-07).
-   El cuerpo del personaje y el ⋮ quedan interactivos.
+   El cuerpo del personaje, el ⋮ y el panel abierto quedan interactivos (RF-014).
 6. **Distinguir clic de arrastre.** `mousedown` en el cuerpo: si al soltar hay ≤ 4 px de desplazamiento y
    ≤ 250 ms, es **clic** y se abre el panel ⋮ (ficha 003); si se movió más, es **arrastre**.
 7. **Arrastre.** `startDragging()` de la ventana (arrastre nativo del SO): el rect sigue al cursor sin salto ni
@@ -74,7 +74,7 @@ implementación y es **una sola** herramienta para toda la app (§14 del SDD).
 | ID | Criterio | Cómo se comprueba | Verde si |
 |---|---|---|---|
 | **CA-001-1** | La ventana es transparente y no tiene bordes ni sombra | `powershell -File .\tools\medir.ps1 -Que pixel -Ventana CompanionPets -Punto 8,8` | Imprime `IGUAL` (diferencia ≤ 3 por canal entre lo pintado y el escritorio de debajo) |
-| **CA-001-2** | El rect de la ventana coincide con el del dibujo | `powershell -File .\tools\medir.ps1 -Que rect -Instancia <id>` | El ancho impreso = alto × `base/alto` del `manifest.json` (±2 px) y el alto = `proporcion_alto × alto_util` (±2 px) |
+| **CA-001-2** | El rect de la ventana coincide con el del dibujo (**con el panel cerrado**) | `powershell -File .\tools\medir.ps1 -Que rect -Instancia <id>` | El ancho impreso = alto × `base/alto` del `manifest.json` (±2 px) y el alto = `proporcion_alto × alto_util` (±2 px). Con el panel abierto la ventana crece y **no** se mide |
 | **CA-001-3** | Click-through en las zonas transparentes | `powershell -File .\tools\medir.ps1 -Que clic-fondo` | El clic llega a la ventana de detrás y el panel **no** se abre |
 | **CA-001-4** | El cuerpo del personaje sí es interactivo | `powershell -File .\tools\medir.ps1 -Que clic-cuerpo` | Se abre el panel ⋮ de esa instancia; ninguna otra cambia |
 | **CA-001-5** | Arrastre 1:1, sin salto ni cambio de tamaño | `powershell -File .\tools\medir.ps1 -Que arrastre -Dx 200 -Dy 120` | Imprime Δx 200±1, Δy 120±1 y «tamaño sin cambios» |
