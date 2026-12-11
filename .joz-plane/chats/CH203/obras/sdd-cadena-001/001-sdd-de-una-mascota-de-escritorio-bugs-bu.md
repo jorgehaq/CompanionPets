@@ -1,5 +1,10 @@
 # SDD — Mascota de escritorio Bugs Bunny (Windows 11)
 
+> **Referencia histórica** (cadena 001). Se movió aquí al empezar el SDD del motor de mascotas
+> (`.joz-plane/contexto/sdd/008-convertir-el-sdd-de-una-mascota-bugs-bu.md`). Sus enlaces relativos a
+> `../002-…` y `../001-…` apuntan a rutas que ya no existen desde esta carpeta; el contenido y la
+> personalidad de Bugs Bunny que describe siguen vigentes y el paso 010 los reutiliza.
+
 > Estado: **cerrado para revisión** (pasos 003, 004, 005 y 006). Espera el ajuste y la aprobación de Jorge;
 > no se implementa nada hasta entonces.
 > Fuente: `.joz-plane/contexto/002-requerimiento-desglosado.md` (actores A1–A13, límites L1–L12, dudas D1–D15)
