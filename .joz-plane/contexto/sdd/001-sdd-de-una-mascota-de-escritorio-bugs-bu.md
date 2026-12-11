@@ -23,7 +23,7 @@
 | 11 | Plan de pruebas | PT-01 … PT-22, con tipo (comando / manual) |
 | 12 | Riesgos | R-01 … R-11 con mitigación |
 | 13 | Trazabilidad | Frase del requerimiento → dónde se cubre; huecos cerrados |
-| 14 | Por confirmar | Decisiones cerradas y las 11 que faltan antes de implementar |
+| 14 | Por confirmar | Decisiones cerradas y las 10 que faltan antes de implementar |
 | 15 | Qué revisa y aprueba Jorge | Qué mirar para aprobar y con qué se sigue |
 
 **Fichas de feature** (el detalle por feature vive en su archivo; el resumen de requisitos está en la tabla al pie):
@@ -70,9 +70,9 @@ producto sin una ficha por detalle:
 
 **Lo que falta antes de implementar** (detalle y responsables en §14, columnas «Por confirmar»):
 
-- **Once decisiones abiertas:** D6 (nombre de app y carpeta), D8 (rango de tamaño), D12 (mecanismo de
+- **Diez decisiones abiertas:** D6 (nombre de app y carpeta), D8 (rango de tamaño), D12 (mecanismo de
   arranque con Windows), D15 (comandos de verificación en pc), D16 (versiones de Node/Rust/WebView2),
-  D17 (duración de parpadeo y masticación), D18 (campos desconocidos del JSON), D19 (umbral de RAM),
+  D18 (campos desconocidos del JSON), D19 (umbral de RAM),
   D20 (detalle de la bandeja), D21 (atajo de emergencia), D22 (umbrales de clic vs. arrastre).
 - **Cuatro criterios que aún no tienen comando** (declarados en §13.12): pose base > 90 %, «sin pixelado»,
   opacidad del panel y contraste del tema. Quedan «manual» o «sin verificar», nunca «verde».
@@ -639,7 +639,7 @@ Un requisito sin comando corrido es **«sin verificar»** o **«manual»**, nunc
 | **D12** | Mecanismo de arranque con Windows (registro `Run` vs. tarea programada) y su reversión | Se decide al implementar la ficha 004 |
 | **D15** | Comandos exactos de verificación en pc (`cargo`/`npm run tauri build`, rutas del `.exe`, medición de RAM y contraste) | Agente, al llegar a pc |
 | **D16** | Versiones exactas de Node/Rust/WebView2 y si se empaqueta WebView2 | Agente, al iniciar implementación |
-| **D17** | Duración exacta del parpadeo cerrado (~120 ms) y de la masticación (1–2 s) | Jorge, al ver el primer sprite |
+| **D17** | ~~Duración del parpadeo cerrado y de la masticación~~ **CERRADA (2026-12-10):** párpado cerrado 120 ms dentro de un intervalo de 3–7 s; masticación de 1–2 s, con zanahoria cada 20–60 s | Jorge, aprobada el 2026-12-10 |
 | **D18** | ¿Los campos desconocidos del JSON se conservan o se descartan? Mientras esté abierta, se conservan | Agente, al implementar §7 |
 | **D19** | Umbral de RAM aceptable para Jorge (propuesta ≤ 100 MB) | Jorge |
 | **D20** | Detalle de la bandeja del sistema: ¿solo abre el panel, o también ofrece Salir y Centrar? ¿Icono propio o el del `⋮`? | Jorge, antes de la ficha 001 |
@@ -658,7 +658,7 @@ que Jorge apruebe. Lo que conviene mirar, en este orden:
    y tamaño 80–320 px (RF-009, D8). Son cifras de partida, no medidas.
 3. **§8.2 Panel** — que los ocho controles sean los que quiere y ninguno más.
 4. **§6 RNF-TEMA** — los hex propuestos del tema oscuro.
-5. **§14** — las once decisiones abiertas; las que él tenga claras se cierran aquí y el resto se cierra al
+5. **§14** — las diez decisiones abiertas; las que él tenga claras se cierran aquí y el resto se cierra al
    implementar, en el punto indicado.
 
 Aprobado el SDD, el siguiente paso es crear el plan de implementación con las cuatro fichas como unidad de

@@ -124,8 +124,8 @@ mismo de la ficha 001: uno solo para toda la app.
 
 ## Pendientes que bloquean
 
-- **D17** duración exacta del parpadeo cerrado (~120 ms) y de la masticación (1–2 s): se cierra al ver
-  el primer sprite.
+- **D17** cerrada el 2026-12-10 por Jorge: párpado cerrado 120 ms (parpadeo cada 3–7 s) y masticación
+  de 1–2 s (zanahoria cada 20–60 s). Ya no bloquea.
 - **D8** rango de tamaño (ficha 003) afecta a la nitidez del escalado.
 - Los PNG del sprite sheet **no existen todavía**: hay que generarlos antes de poder correr
   CA-002-01. Mientras no existan, todos los criterios de esta ficha quedan **sin verificar**, no «verdes».

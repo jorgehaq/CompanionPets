@@ -1,0 +1,2 @@
+- **Sprite / sprites PNG**: imagen de una pose del personaje con fondo transparente; la app las cambia por tiempos para animar sin gastar CPU — .joz-plane/contexto/001-decisiones-del-proyecto.md:5
+- **Sprite sheet**: un solo PNG con todas las poses en fila, que la app va recortando — .joz-plane/contexto/sdd/features/002-animacion-y-sprites.md

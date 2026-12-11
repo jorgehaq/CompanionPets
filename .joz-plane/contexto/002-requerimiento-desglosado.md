@@ -28,8 +28,8 @@ No hay actores secundarios (sin red, sin cuentas, sin servidor, sin multiusuario
 **De la mascota (automáticas, en bucle):**
 - A1. Mantenerse quieta con los brazos cruzados y cara de aburrimiento (pose base).
 - A2. Micro-movimiento de respiración / balanceo de pocos píxeles.
-- A3. Parpadear cada **3–7 s**, con el párpado cerrado unos ~120 ms (sugerido en el consolidado; cifra a confirmar).
-- A4. Cada **20–60 s**, sacar una zanahoria y masticarla 1–2 s (idem: valor propuesto, a confirmar).
+- A3. Parpadear cada **3–7 s**, con el párpado cerrado unos ~120 ms.
+- A4. Cada **20–60 s**, sacar una zanahoria y masticarla 1–2 s.
 
 **Del usuario sobre la mascota:**
 - A5. Arrastrar la mascota con clic izquierdo y soltarla en cualquier punto de la pantalla.
