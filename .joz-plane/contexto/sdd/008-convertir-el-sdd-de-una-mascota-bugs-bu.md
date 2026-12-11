@@ -1,8 +1,8 @@
 # SDD — Motor de mascotas de escritorio para Windows 11 (CompanionPets)
 
-> Estado: **redactado y trazado** (pasos 010–012). Las secciones 1–18 tienen cuerpo, las cinco fichas están
-> enlazadas y §16 recorre el requerimiento frase por frase con sus huecos y contradicciones cerrados. No se
-> implementa nada hasta que Jorge apruebe (§18).
+> Estado: **cerrado** (pasos 010–013). Las secciones 1–19 tienen cuerpo, las cinco fichas están enlazadas y
+> §16 recorre el requerimiento frase por frase con sus huecos y contradicciones cerrados. No se implementa nada
+> hasta que Jorge apruebe (§18) y cierre las incógnitas de §17. El cierre de la cadena está en §19.
 > Nombre provisional de la app: **CompanionPets** (D29, sin confirmar). `%APPDATA%\CompanionPets\`,
 > ejecutable `CompanionPets.exe`. Si Jorge elige otro, el cambio se hace en una sola pasada (ver §17).
 > Fuentes: [requerimiento desglosado](../002-requerimiento-desglosado.md) (actores, acciones M/U/W/P, dudas
@@ -10,12 +10,60 @@
 > La especificación anterior de la cadena 001 («una mascota Bugs Bunny») **no se pierde**: vive como
 > referencia en [`../../chats/CH203/obras/sdd-cadena-001/`](../../chats/CH203/obras/sdd-cadena-001/).
 
+## Resumen de la cadena (qué es este documento y qué sale de él)
+
+**Qué se documentó.** La especificación, sin una línea de código, de **CompanionPets**: un motor de mascotas de
+escritorio para Windows 11. Personajes animados sobre el escritorio en ventanas transparentes, sin bordes,
+siempre encima, arrastrables y que no roban el foco. El cambio de alcance respecto de la cadena 001 es de fondo:
+allí se especificaba **un** Bugs Bunny; aquí se especifica un **motor** con **catálogo de personajes** y
+**N mascotas a la vez**. La unidad ya no es la mascota sino la **instancia** (un personaje + posición, monitor,
+tamaño, ritmo y opacidad), y un personaje ya no es código sino un **pack**: una carpeta con `manifest.json` y
+sprites PNG que el motor valida y reproduce. Añadir un personaje es añadir una carpeta.
+
+**Para qué sirve.** Para que Jorge pueda tumbar decisiones caras (nombre, coste de la multiventana, tamaño en
+cm, el hueco de «hablar») **antes** de que exista implementación, y para que quien implemente en el nodo `pc`
+tenga contrato, modelo de datos y criterios de aceptación sin tener que adivinarlos. Es también el registro de
+lo que se descartó y por qué, para no volver a discutirlo.
+
+**Qué features salieron (5 fichas).** Se pasó de cuatro a cinco responsabilidades porque el **catálogo de
+personajes** dejó de ser un detalle de la configuración y pasó a ser dueño de su propio contrato:
+
+| # | Ficha | Qué cubre |
+|---|---|---|
+| 001 | [ventana-transparente-y-arrastre](features/001-ventana-transparente-y-arrastre.md) | Ventana por instancia, click-through, arrastre 1:1, posición recordada por monitor |
+| 002 | [animacion-y-sprites](features/002-animacion-y-sprites.md) | Reproducir las acciones que declara el pack con el ritmo de la instancia; personalidad de Bugs intacta |
+| 003 | [configuracion-y-persistencia](features/003-configuracion-y-persistencia.md) | `config.json` versionado con `instancias[]`, ⋮ por mascota, panel global mínimo, tema oscuro medido |
+| 004 | [empaquetado-y-arranque](features/004-empaquetado-y-arranque.md) | Build en pc, `.exe`/`.msi`, arranque con Windows, RAM con 1 y con 10 mascotas |
+| 005 | [catalogo-de-packs-de-personajes](features/005-catalogo-de-packs-de-personajes.md) | El pack como carpeta declarativa: descubrimiento, validación, rechazo con motivo, catálogo y dos packs de prueba |
+
+**Lo que quedó «(por confirmar)» y hay que decidir antes de implementar** — detalle y quién decide en §17:
+
+- **Q-01 · El nombre de la app.** Hoy `CompanionPets`; con él van `%APPDATA%\CompanionPets\`, el `.exe` y la
+  clave del registro. Se cierra antes de empaquetar: después obliga a migrar datos.
+- **Q-02 · Los umbrales de RAM** (base, por mascota, total con 10). Salen de medir PT-11, no de estimar.
+- **Q-03 · Arranque con Windows**: clave `Run` (propuesta) o Programador de tareas.
+- **Q-04 · Versiones mínimas** de Node, Rust y WebView2 — la D16 de la cadena 001 que nunca se cerró.
+- **Q-05 · Campos desconocidos** del `config.json`: conservar (propuesta) o descartar.
+- **Q-06 · La ruta del proyecto en pc**, fuera de la SSoT.
+- **Q-07 · Umbrales de clic vs. arrastre** y tolerancia del hit-test: se ajustan midiendo en pc.
+- **Q-08 · El nombre del archivo del SDD** — cerrada en el paso 013: se conserva el slug del plan (ver §19).
+- **Q-09 · Los 20 cm en pantallas pequeñas**: si «grande» debe seguir siendo 20 cm (≈70 % del alto de 1080 px).
+- **Q-10 · Dos campos que el JSON acepta y el panel no ofrece**: `nombre` por mascota y una acción «centrar».
+
+**Y lo que Jorge firma en §18**, que es la puerta real: la instancia como unidad, el nombre, la personalidad de
+Bugs como contenido del pack, el coste de la multiventana, el tamaño en cm y que «hablar» queda fuera.
+
+**Sin código.** Esta cadena termina aquí: no hay implementación ni vista previa, porque todavía no hay app que
+arrancar. Lo que sigue, si Jorge aprueba, es implementar en `pc` ficha por ficha, empezando por 005 (el contrato
+del pack) y 001 (la ventana).
+
 ## 0. Índice
 
 ### 0.1 Secciones del SDD
 
 | § | Sección | Qué entra | Estado |
 |---|---|---|---|
+| — | [Resumen de la cadena](#resumen-de-la-cadena-qué-es-este-documento-y-qué-sale-de-él) | Una página: qué se documentó, para qué, las 5 features y lo que falta decidir | redactado |
 | 1 | [Resumen de una página](#1-resumen-de-una-página) | Qué es el motor, para qué y qué fichas salen | redactado |
 | 2 | [Qué es y por qué](#2-qué-es-y-por-qué) | De una mascota fija a un motor con catálogo; la personalidad como dato | redactado |
 | 3 | [Alcance](#3-alcance) | 3.1 dentro · 3.2 fuera, con el motivo de cada no-objetivo | redactado |
@@ -34,6 +82,7 @@
 | 16 | [Trazabilidad](#16-trazabilidad--frase-del-requerimiento--dónde-se-cubre) | frase del requerimiento → dónde se cubre, con huecos, descartes y contradicciones cerradas | redactado |
 | 17 | [Por confirmar](#17-por-confirmar-y-decisiones-previas-a-implementar) | las D que sigan abiertas al cierre | redactado |
 | 18 | [Qué revisa y aprueba Jorge](#18-qué-revisa-y-aprueba-jorge) | las decisiones que él debe firmar | redactado |
+| 19 | [Cierre de la cadena](#19-cierre-de-la-cadena) | qué se entregó, qué se conservó de la cadena 001 y qué se corrigió al ampliar el alcance | redactado |
 
 Lo que **no** aparece en el índice: base de datos, API HTTP, autenticación, tienda de packs, TTS.
 
@@ -1125,7 +1174,7 @@ que se descartó con su motivo y §16.4 las contradicciones que este paso encont
 | **Q-05** | **Campos desconocidos** del `config.json`: conservar (propuesta) o descartar (D18 de la cadena 001) | Jorge | Ficha 003 |
 | **Q-06** | **Ruta del proyecto en pc** (D15 de la cadena 001): dónde vive el código, fuera de la SSoT | Jorge | Primera tarea de implementación |
 | **Q-07** | **Umbrales de clic vs. arrastre** (≤ 4 px / ≤ 250 ms) y **tolerancia del hit-test** (+N px) | se ajustan midiendo en pc | Ficha 001 |
-| **Q-08** | **Nombre del archivo del SDD**: sigue arrastrando el slug del plan (`008-convertir-el-sdd-de-una-mascota-bugs-bu.md`). Renombrarlo ahora rompe los enlaces de las fichas y de las tareas 011–013 | Jorge / cierre de la cadena | Paso 013 |
+| **Q-08** | **Nombre del archivo del SDD**: sigue arrastrando el slug del plan (`008-convertir-el-sdd-de-una-mascota-bugs-bu.md`). **Cerrada en el paso 013**: se conserva el nombre. Renombrarlo rompe los enlaces de cinco fichas, de `003-como-leer-el-sdd.md`, de `002-requerimiento-desglosado.md` y de la obra de la cadena 001, sin ganar nada; el título del documento ya dice qué es. Es una decisión por defecto y se puede tumbar: si Jorge quiere otro nombre, es un `git mv` más un `grep -rl` de barrido | Jorge (solo si quiere otro nombre) | Cerrada |
 | **Q-09** | **Los 20 cm en pantallas pequeñas**: si en un monitor de 1080 px útiles «grande» debe seguir siendo 20 cm (70 % del alto) o recortarse a un máximo proporcional | **Jorge** | Al aprobar el SDD (§18) |
 | **Q-10** | **Dos campos que el JSON acepta y el panel no ofrece**: `nombre` por mascota (D18) y una acción «centrar» que sustituiría a «recordar posición». Hoy no hay control para ninguno; el ⋮ tiene seis y no se toca sin su palabra (§16.3) | **Jorge** | Al aprobar el SDD (§18). Si dice que sí, es una tarea de la ficha 003 |
 
@@ -1176,3 +1225,36 @@ dentro del ⋮, la ventana que debe crecer para el panel, `instancias_huerfanas`
 fórmula de RAM que dividía entre 9 y entre 10, los «seis ajustes» que no eran seis y el ritmo con tilde en el
 JSON— quedaron corregidos en los archivos afectados, no anotados. Lo que no se cubre y no es un hueco está en
 §3.2 (no-objetivos) y §16.3 (descartes); lo que espera la firma de Jorge, en §17 y §18.
+
+## 19. Cierre de la cadena
+
+**Qué se entregó.** Un SDD completo (§1–§19) y **cinco fichas de feature** con sus criterios de aceptación y
+su plan de pruebas. Ninguna línea de código: la cadena termina en la especificación y espera la firma de Jorge
+en §18. Lo que sigue es implementar en el nodo `pc`, ficha por ficha.
+
+**Qué se conservó tal cual de la cadena 001.** Aprobado por Jorge y no se reabre:
+- La **ventana transparente y el arrastre** (ficha 001): sin bordes, sin sombra, click-through, 1:1 con el cursor.
+- El **tema oscuro medido** (RNF-TEMA, contraste 4,5:1 y 3:1), regla del workspace.
+- El **empaquetado** (ficha 004): `.exe` portable y `.msi`/NSIS por usuario, sin administrador, sin firma.
+- **D17 cerrada**: parpadeo cada 3–7 s con el párpado cerrado 120 ms; zanahoria cada 20–60 s masticada 1–2 s.
+
+Lo que cambió al ampliar el alcance no fue ninguna de esas cosas, sino **dónde viven**: la personalidad de Bugs
+pasa de código a `manifest.json`, y los sprites y la ventana pasan de «la mascota» a «cada instancia de un
+personaje».
+
+**Qué se corrigió porque el cambio de alcance lo dejó obsoleto.**
+- Las fichas pasaron de **cuatro a cinco**: «catálogo de personajes» salió de la configuración y tiene ficha
+  propia (005), porque el contrato del pack no es un ajuste sino una frontera de la app.
+- `001-decisiones-del-proyecto.md` describía una sola mascota; ahora describe el motor.
+- El glosario ganó **pack**, **instancia**, **acción** y **proporción**; sin esos cuatro términos el SDD no se
+  puede leer.
+- `003-como-leer-el-sdd.md` apuntaba a §5/§6/§15; ahora a §1 → §3 → §6 → §7 → §17 → §18.
+
+**Qué no se hizo, a propósito.** No se renombró el archivo del SDD (Q-08, cerrada en este paso). No se tocó el
+texto aprobado de las fichas 001–004 más allá de lo que el cambio de alcance volvía falso. No se creó la vista
+previa: la app todavía no arranca.
+
+**Lo que falta para implementar.** Las diez incógnitas de §17 (dos cerradas: Q-08 aquí y Q-10 esperando su
+palabra) y los seis puntos de §18. Con eso firmado, el orden natural de implementación es **005** (el contrato
+del pack y su validación, que todo lo demás consume) → **001** (la ventana) → **002** (las acciones) →
+**003** (la configuración) → **004** (el empaquetado y la medición de RAM, que fija Q-02).
