@@ -10,12 +10,10 @@ Una app de escritorio en Windows 11: un Bugs Bunny de cuerpo entero, parado con 
 - Se arrastra con clic izquierdo y se suelta en cualquier parte; recuerda dónde quedó.
 - Vive siempre encima del resto de ventanas, sin bordes ni barra de título.
 
-## Opciones técnicas
+## Stack decidido
 
-- **Tauri** (recomendada): frontend HTML/CSS/JS, cascarón Rust. Ventana transparente y always-on-top casi de fábrica, ejecutable de 5–10 MB.
-- **Electron**: todo HTML/CSS/JS, lo más fácil de generar y depurar con IA, pero ~150 MB y RAM alta para algo que vive abierto todo el día.
-- **.NET WPF / WinUI 3**: nativo, consumo mínimo; animar sprites cuesta más código.
-- **Python + PySide6**: rápido de escribir, pero empaquetar a `.exe` engorda y la transparencia en Windows da guerra.
+- **Tauri** (decidido, ya no está por confirmar): frontend HTML/CSS/TypeScript, cascarón Rust. Ventana transparente y always-on-top casi de fábrica, ejecutable de 5–10 MB. Rust es el cascarón nativo (ventana, arrastre, disco, bandeja y arranque) y WebView2 —el motor que ya trae Windows 11— pinta la interfaz. Node solo construye: no se distribuye.
+- **Descartadas:** Electron (~150 MB y RAM alta para algo abierto todo el día), .NET WPF/WinUI 3 (animar sprites cuesta más código) y Python + PySide6 (empaquetar engorda y la transparencia da guerra).
 
 ## Cómo se dibuja el conejo
 
@@ -46,6 +44,4 @@ Un `⋮` en una esquina del personaje (o en la bandeja del sistema) abre un pane
 
 ## Por confirmar
 
-- Framework: Tauri o Electron.
-- Sprites de IA o SVG/CSS.
-- Tres puntos sobre el personaje o en la bandeja del sistema.
+Nada. Las decisiones que quedaban en esta sección están cerradas: sprites PNG con fondo transparente (no SVG/CSS) y un `⋮` por mascota más un panel global mínimo (no bandeja del sistema).
