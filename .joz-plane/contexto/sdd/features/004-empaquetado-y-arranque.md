@@ -13,7 +13,7 @@ arranca con la sesión si Jorge lo pide, que trae sus packs dentro, que no abre 
 pesa lo que se prometió y que, al desinstalarlo, no deja basura ni se lleva por delante la configuración del
 usuario. Y que su consumo en reposo esté **medido con 1 y con 10 mascotas**, no supuesto.
 
-El nombre (D29) se cierra **antes** de empaquetar: renombrar después obliga a migrar la carpeta de `%APPDATA%`
+El nombre (D29/Q-01) **quedó cerrado el 2026-12-14 por Jorge: `CompanionPets`**. Renombrar después obligaría a migrar la carpeta de `%APPDATA%`
 y la entrada del registro.
 
 ## Actores
@@ -31,8 +31,8 @@ y la entrada del registro.
    Windows 11. Las versiones exactas se fijan en `Q-04` en la primera tarea de implementación.
 2. **Dependencias**: `npm install` en la raíz del proyecto.
 3. **Desarrollo**: `npm run tauri dev` (recarga en caliente). Aquí se corren las fichas 001–003.
-4. **Cerrar el nombre** (Q-01/D29): `CompanionPets` mientras Jorge no diga otra cosa. Arrastra
-   `%APPDATA%\CompanionPets\`, `CompanionPets.exe` y la clave del registro. **Antes** de este paso, no después.
+4. **Nombre de la app** (Q-01/D29, **cerrado el 2026-12-14 por Jorge: `CompanionPets`**): arrastra
+   `%APPDATA%\CompanionPets\`, `CompanionPets.exe` y la clave del registro.
 5. **Build de release**: `npm run tauri build` → `src-tauri\target\release\CompanionPets.exe`.
 6. **Empaquetar los packs**: `packs\` viaja en el instalador, junto al `.exe`, con el pack de fábrica
    `packs\bugs-bunny\`. Los packs de `%APPDATA%\CompanionPets\packs\` **no se tocan** al instalar ni al
@@ -57,7 +57,7 @@ y la entrada del registro.
 | SmartScreen en la primera ejecución | Es esperado y se documenta: «Más información ▸ Ejecutar de todas formas». No se promete instalación silenciosa (R-03, PT-21) |
 | Antivirus marca el `.exe` recién compilado | Se documenta; el binario no se firma en esta cadena |
 | Se desactiva el arranque con Windows | **No queda entrada huérfana** en `HKCU\…\Run` ni en el Programador de tareas (R-11, PT-19) |
-| Se renombra la app después de empaquetar | Evitado por orden: D29 se cierra **antes** (R-10). El barrido es de un paso mientras no haya `config.json` en máquinas ajenas |
+| Se renombra la app después de empaquetar | **Cerrado el 2026-12-14 por Jorge: `CompanionPets`** (D29/Q-01, antes de empaquetar; R-10) |
 | Se desinstala con mascotas puestas | `config.json` y `packs\` del usuario sobreviven; al reinstalar, las mascotas vuelven |
 | El usuario mueve el `.exe` de carpeta | Los packs de fábrica se buscan **junto al ejecutable**; mover solo el `.exe` sin `packs\` deja solo los packs de usuario. El README lo dice |
 | Dos lanzamientos del `.exe` | Sigue habiendo un solo proceso y las mismas mascotas (RF-033, ficha 001) |

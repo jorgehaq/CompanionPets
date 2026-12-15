@@ -3,8 +3,8 @@
 > Estado: **cerrado** (pasos 010–013). Las secciones 1–19 tienen cuerpo, las cinco fichas están enlazadas y
 > §16 recorre el requerimiento frase por frase con sus huecos y contradicciones cerrados. No se implementa nada
 > hasta que Jorge apruebe (§18) y cierre las incógnitas de §17. El cierre de la cadena está en §19.
-> Nombre provisional de la app: **CompanionPets** (D29, sin confirmar). `%APPDATA%\CompanionPets\`,
-> ejecutable `CompanionPets.exe`. Si Jorge elige otro, el cambio se hace en una sola pasada (ver §17).
+> Nombre de la app: **CompanionPets** (D29/Q-01, decidido el 2026-12-14 por Jorge). `%APPDATA%\CompanionPets\`,
+> ejecutable `CompanionPets.exe`.
 > Fuentes: [requerimiento desglosado](../002-requerimiento-desglosado.md) (actores, acciones M/U/W/P, dudas
 > D1–D33) y [decisiones del proyecto](../001-decisiones-del-proyecto.md).
 > La especificación anterior de la cadena 001 («una mascota Bugs Bunny») **no se pierde**: vive como
@@ -38,8 +38,6 @@ personajes** dejó de ser un detalle de la configuración y pasó a ser dueño d
 
 **Lo que quedó «(por confirmar)» y hay que decidir antes de implementar** — detalle y quién decide en §17:
 
-- **Q-01 · El nombre de la app.** Hoy `CompanionPets`; con él van `%APPDATA%\CompanionPets\`, el `.exe` y la
-  clave del registro. Se cierra antes de empaquetar: después obliga a migrar datos.
 - **Q-02 · Los umbrales de RAM** (base, por mascota, total con 10). Salen de medir PT-11, no de estimar.
 - **Q-03 · Arranque con Windows**: clave `Run` (propuesta) o Programador de tareas.
 - **Q-04 · Versiones mínimas** de Node, Rust y WebView2 — la D16 de la cadena 001 que nunca se cerró.
@@ -487,7 +485,7 @@ Dos archivos, uno del usuario y uno por pack. Sin base de datos, sin telemetría
 
 ### 8.1 `%APPDATA%\CompanionPets\config.json` — estado del usuario
 
-Un único archivo, **siempre con `schema_version`** (D33). Nombre de carpeta provisional (D29).
+Un único archivo, **siempre con `schema_version`** (D33). Nombre de carpeta **CompanionPets** (D29 cerrada el 2026-12-14).
 
 ```json
 {
@@ -1059,7 +1057,7 @@ haya dos pantallas), PT-31 y la parte visual de cualquier medición que se haga 
 | **R-07** | Los cm engañan: 20 cm es el 70 % de una pantalla de 1080 px y en un monitor pequeño la mascota no cabe | Media | Medio | El ⋮ muestra el cm resultante; el tamaño se guarda como proporción (no se sale de la pantalla) y se recorta al 95 % del alto útil |
 | **R-08** | Multi-monitor: el DPI distinto por pantalla descoloca o deforma al personaje | Media | Medio | Guardar monitor + x/y y la proporción; probar con dos pantallas de DPI distinto; si no se puede probar, marcar «sin verificar» |
 | **R-09** | Los sprites generados con IA no son coherentes entre poses (el personaje «salta» al cambiar de acción) | Media | Alto | Un solo set generado a la vez, mismas dimensiones y pivote fijo; revisar el sprite sheet antes de animar (ficha 002) |
-| **R-10** | El nombre de la app sigue provisional y se empaqueta con él: renombrar después obliga a migrar carpeta y clave del registro | Media | Medio | D29 se cierra **antes** del empaquetado (§17). El barrido es de un solo paso mientras no haya `config.json` en máquinas ajenas |
+| **R-10** | El nombre de la app no estaba cerrado y se empaqueta con él: renombrar después obliga a migrar carpeta y clave del registro | Media | Medio | **Cerrada el 2026-12-14 por Jorge: CompanionPets** (D29/Q-01). D29 se decidió antes del empaquetado (§17) |
 | **R-11** | El arranque con Windows deja una entrada huérfana al desinstalar | Media | Bajo | Baja de la entrada al desactivar y al desinstalar (RF-028, PT-22) |
 | **R-12** | Diez mascotas en pantalla se vuelven un circo (estorban, tapan el trabajo) | Media | Bajo | Techo de 10, opacidad por instancia y always-on-top conmutable por instancia: las tres salidas están en el ⋮ |
 | **R-13** | El `config.json` crece con basura de versiones futuras y alguna migración pierde posiciones | Baja | Medio | `schema_version` desde el día uno, migración documentada y respaldo `.bak` antes de migrar |
@@ -1167,7 +1165,7 @@ que se descartó con su motivo y §16.4 las contradicciones que este paso encont
 
 | # | Qué falta | Quién decide | Cuándo |
 |---|---|---|---|
-| **Q-01** | **Nombre definitivo de la app** (D29). Hoy `CompanionPets`, con `%APPDATA%\CompanionPets\`, `CompanionPets.exe` y la clave del registro. Renombrar después obliga a migrar carpeta y arranque | **Jorge** | Antes de empaquetar (ficha 004). Mientras no haya `config.json` en otras máquinas, el barrido es de una pasada |
+| **Q-01** | **Nombre definitivo de la app** (D29) — **CERRADA el 2026-12-14 por Jorge: `CompanionPets`**, con `%APPDATA%\CompanionPets\`, `CompanionPets.exe` y la clave del registro | **Jorge** | Cerrada |
 | **Q-02** | Umbrales definitivos de **RAM** (`base`, `por-mascota`, total con 10) | Jorge, con la medición de PT-11 | Al cerrar la ficha 004 |
 | **Q-03** | Mecanismo de **arranque con Windows**: clave `Run` (propuesta) frente a Programador de tareas | Jorge, con la prueba de PT-19 | Ficha 004 |
 | **Q-04** | **Versiones** de Node, Rust y WebView2 mínimas (D16 de la cadena 001, nunca cerrada) | Jorge / el entorno de pc | Primera tarea de implementación |
@@ -1182,7 +1180,8 @@ que se descartó con su motivo y §16.4 las contradicciones que este paso encont
 zanahoria 20–60 s / 1–2 s), D19 (ventana por mascota), D20 (dos rutas de packs), D21 (contrato cerrado),
 D22 (acciones genéricas), D23 (cm + proporción), D24 (presets + slider), D25 (techo de 10), D26 (bandeja),
 D27 (cambio de personaje desde el ⋮), D28 (hablar documentado, no implementado), D30 (monitor + x/y),
-D31 (validación de packs de terceros), D32 (arrastrar trae al frente), D33 (`schema_version` desde el día uno).
+D31 (validación de packs de terceros), D32 (arrastrar trae al frente), D33 (`schema_version` desde el día uno),
+D29 (nombre de la app: **CompanionPets**, decidido el 2026-12-14).
 
 ## 18. Qué revisa y aprueba Jorge
 
@@ -1192,7 +1191,7 @@ de estos.
 1. **El cambio de unidad: la instancia.** Que la configuración sea por mascota (personaje, posición, monitor,
    tamaño, ritmo, opacidad) y global solo el arranque y «añadir mascota». Si él quisiera, por ejemplo, un ritmo
    global que mande sobre todas, es ahora cuando se dice.
-2. **El nombre de la app** (Q-01). Es lo único de esta lista que, mal cerrado, obliga a migrar datos después.
+2. **El nombre de la app** (Q-01) — **cerrada el 2026-12-14 por Jorge: `CompanionPets`.** Ya no se firma: queda firme.
 3. **La personalidad de Bugs, ahora como contenido del pack.** Las cifras no cambian (D17); lo que se aprueba
    es que pasen a estar en un `manifest.json` en lugar de en el código.
 4. **El coste de la multiventana (D19).** Una ventana por mascota, con ~20–40 MB por mascota y un techo de 10:
