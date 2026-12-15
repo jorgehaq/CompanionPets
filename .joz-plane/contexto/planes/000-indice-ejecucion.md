@@ -1,222 +1,230 @@
-# 000 — Índice de ejecución (plan `018-implementar-companionpets-motor-de-masc`)
+# 000 — Índice de ejecución (plan `021-implementar-companionpets-en-pc-ejecuta`)
 
 > Lectura única de `.joz-plane/contexto` hecha en el paso `preparar` (2026-12-15).
 > Fuentes leídas completas: `001-decisiones`, `002-requerimiento`, `003-como-leer`, `glosario`,
 > `sdd/008` (§0–§19) y las 5 fichas `sdd/features/001…005`.
-> Este archivo y los lotes de `planes/lotes/` sustituyen la relectura de las fichas.
-> **Las fichas 001–005 se contradecían entre sí en algunos detalles; el SDD manda** (CLAUDE.md).
-> Cada deferencia queda anotada en la columna «Duda» del lote o en la tabla de conflictos del final.
+> Este archivo y los 3 lotes de `planes/lotes/` sustituyen la relectura de las fichas.
+> **El SDD manda** (CLAUDE.md); las fichas se contradicen en detalles y la resolución está en §4.
 
-## 0. Restricción de entorno que manda sobre todo el plan
+## 0. Restricción de entorno (sonda de esta sesión, 2026-12-15)
 
-El SDD (§13, RNF-PLATAFORMA, Q-06) dice: **el código se compila y se prueba en `pc` (Windows 11 x64)**,
-raíz `C:\Users\jorge\Documents\PJ\companion-pets\`, y en `hp` (Linux, este nodo) **no hay Rust/cargo**
-(`command -v cargo` → sin salida, verificado en este paso).
+| Nodo | Qué hay | Qué NO hay |
+|---|---|---|
+| **hp** (donde corren esta cadena y las tareas 021–026, `node: hp`) | Node `v20.20.2`, `npm`, registry accesible (`npm ping` → PONG 401 ms, rc=0), `git`. `~/.cargo/bin/cargo` → cargo 1.100.0 / rustc 1.100.0 (shim rustup; no está en el `PATH` no interactivo). | `pkg-config`, `webkit2gtk-4.1`, `gtk+-3.0`, `libsoup-3.0` → **Tauri no compila en hp**. Sin WebView2, sin ventana, sin PowerShell/Windows. |
+| **pc** (Windows 11, `ssh pc`) | Node `v24.18.1`, npm `11.16.0`, git (`C:\Program Files\Git\cmd\git.exe`), `C:\Users\jorge\Documents\PJ` existe. | `cargo`/`rustc` (no hay `~/.cargo`), el proyecto `C:\Users\jorge\Documents\PJ\companion-pets` **no existe aún**. |
 
-Consecuencias para los pasos `implementar`, `pruebas` y `cierre`:
+Consecuencias para los lotes y las tareas 022–026 (todas con `node: hp` y `cwd: .` en su frontmatter,
+aunque el plan se llame «en pc»):
 
-1. El código se escribe en esta carpeta (fuente de verdad en git). La verificación real
-   (`npm run tauri dev`, `npm run tauri build`, `tools\medir.ps1`, todo CA en pc) **no puede correr en hp**.
-   Se declara «sin verificar en hp» y se ejecuta en pc; jamás «verde» desde hp.
-2. En hp sí se puede correr sin navegador y sin Rust:
-   - `npm run test -- packs` / `npm run test` (batería TS/Rust de validación pura del manifest, si se escribe en TS o con un runner de Node) — con Node 20.20.2 instalado en hp; Node 22 LTS es Q-04 en pc.
-   - `npm run build` / `tsc --noEmit` del frontend (Vite/TypeScript).
-   - Comprobaciones estáticas: `Select-String`/`grep` de `requestAnimationFrame` (CA-002-8), `~/400` líneas (PT-38), `CompanionPets` en `tauri.conf.json` y `package.json` (CA-004-12), `SmartScreen` en README (CA-004-11), coherencia del `manifest.json` de fábrica (CA-002-1).
-   - `tools/medir.ps1` se escribe en hp pero solo corre en pc (PowerShell en Windows).
-3. Todo lo que exige ventana, WebView2, DWM, HKCU, `%APPDATA%`, proceso `CompanionPets` o `Get-Counter`
-   es **manual/sin verificar en hp** y su comando queda en este índice para que el paso `pruebas` lo corra en pc.
+1. **El código se escribe en esta carpeta** (fuente de verdad en git). En hp se valida lo que no necesita
+   Windows ni Tauri: `npm run build` (typecheck + Vite), `npm run test` (runner Node; la batería de packs
+   delega a `cargo test -p packs-core` usando `~/.cargo/bin/cargo`, sin dependencias de Tauri), greps
+   estáticos (`requestAnimationFrame`, `SmartScreen`, `CompanionPets`, `wc -l`).
+2. **Lo que exige Windows/Tauri es `pc-only`:** `npm run tauri dev`, `npm run tauri build`,
+   `tools\medir.ps1` (PowerShell), `%APPDATA%`, HKCU, `Get-Process`, `Get-Counter`. Se escribe en hp pero no
+   se da por verde en hp: queda anotado «sin verificar en hp · pendiente en pc» para `pruebas`/`cierre`.
+   `pruebas`/`cierre` deben reportar la brecha (pc sin cargo y sin proyecto) en vez de maquillar un verde.
+3. **Vista previa viva en hp:** el lote 1 deja el frontend servible con Vite en modo navegador (sin Tauri,
+   datos de demo desde `packs/bugs-bunny/manifest.json`) y declara `"vista"` en `.joz-plane/config.json`.
+   Es un servidor de *desarrollo del frontend*, no de la app (la app empaquetada carga `dist/` en WebView2).
 
-Lotes: 3 archivos en `planes/lotes/` (esqueleto → núcleo → interfaz y empaquetado). Teccho 6; usamos 3
-porque el SDD ya está agrupado en 5 fichas y el orden de dependencia del SDD (§19) es uno solo:
-**005 → 001 → 002 → 003 → 004**. El lote 1 es el walking skeleton (Tauri mínimo envuelve una página, arranca,
-muestra el sprite base de Bugs y la bandeja), y los lotes 2 y 3 cubren el resto sin partir por reflejo.
+## 1. Tabla maestra: ficha → lote, archivos y verificación
 
-## 1. Tabla maestra de fichas → lote, archivos, criterios y tipo de verificación
+Raíz del código en pc: `C:\Users\jorge\Documents\PJ\companion-pets\` (Q-06). En hp: la raíz de esta
+carpeta. Rutas relativas a la raíz.
 
-Leyenda de verificación: **hp-auto** = se puede correr en hp con salida; **pc-auto** = comando en pc
-(PowerShell/medir.ps1) y hay que correrlo allí; **manual** = a ojo/acción humana; **static-hp** = grep/línea en hp.
-
-| Ficha | Alcance (una línea) | Lote | Archivos a crear/tocar (raíz en pc: `C:\Users\jorge\Documents\PJ\companion-pets\`) | Depende de |
+| Ficha | Alcance en una línea | Lote | Archivos a crear/tocar | Verificación |
 |---|---|---|---|---|
-| **005** catálogo de packs | Contrato `manifest.json`, descubrimiento en 2 rutas, validación pura con `PK-01…PK-10`, catálogo en bandeja y ⋮, pack de fábrica Bugs y burro de Shrek de prueba | **2** | `src-tauri/src/packs.rs` (validación pura + descubrimiento), `src-tauri/src/comandos.rs` (listar_packs/get_estado), `packs/bugs-bunny/manifest.json`, `packs/bugs-bunny/sprites/{base,parpadeo,zanahoria}.png`, `packs/shrek-donkey/manifest.json` (+sprites), `packs-prueba/` (5 carpetas PK-01…PK-07), tests del contrato (`src-tauri/tests/packs_*.rs` o `src/lib/packs.test.ts`) | Lote 1 |
-| **001** ventana y arrastre | Ventana transparente por instancia, hit-test alfa +4 px, arrastre 1:1, clic vs. arrastre, posición/monitor recordados, always-on-top, instancia única, foco | **2 y 3** | Rust: `src-tauri/src/ventana.rs`, `src-tauri/src/instancias.rs`, `src-tauri/src/main.rs`, `src-tauri/src/arranque.rs`, `src-tauri/src/comandos.rs`; Web: `src/instancia.ts` (arrastre/click), `src/hittest.ts`, `src/styles.css` | Lote 1 |
-| **002** animación y sprites | Motor de acciones genéricas (loop/puntual/desconocido), temporizadores + CSS `steps()`, respiración, ritmo por instancia, reducir animaciones | **3** | `src/animacion.ts`, `src/animacion-timers.ts`, `src/instancia.ts`, `src/styles.css`, `packs/bugs-bunny/manifest.json` (cifras D17), `packs/shrek-donkey/manifest.json` (orejas/rebuzno/cola) | Lote 2 (packs + ventana) |
-| **003** configuración y persistencia | `config.json` versionado con `instancias[]` + huérfanas, validación fila a fila, atómica y agrupada, respaldo corrupto, ⋮ de 7 controles, bandeja global de 3 entradas, tema oscuro medido | **3** | Rust: `src-tauri/src/config.rs`, `src-tauri/src/bandeja.rs`, `src-tauri/src/comandos.rs`, `src-tauri/src/instancias.rs`; Web: `src/panel.ts`, `src/tema.css`, `src/panel.html`; `src-tauri/tauri.conf.json` (ventana), `src-tauri/capabilities/` | Lote 2 |
-| **004** empaquetado y arranque | Build release en pc, `.exe` 5–10 MB, `.msi`+NSIS, `packs\` junto al `.exe`, arranque HKCU reversible, SmartScreen en README, RAM 0/1/10 y CPU ≤ 3 % | **3** | `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/src/arranque.rs`, `README.md`, `tools/medir.ps1`, `src-tauri/src/main.rs` (instancia única) | Lotes 1–2 |
-| **Transversal** tema oscuro | Tokens `--fondo #121212`…, contraste medido 4,5:1 / 3:1, `solo-color=0` | **3** | `src/tema.css`, `src/styles.css`, `src/panel.ts`, `tools/medir.ps1` (`-Que contraste`) | Lote 2 |
-| **Transversal** estructura | Archivos ≤ ~400 líneas, módulos por responsabilidad | todos | todos los `.rs`/`.ts` | — |
-| **Transversal** `tools\medir.ps1` | Herramienta única para todos los `-Que` | **1** (esqueleto) y **3** (completa) | `tools/medir.ps1` | Lote 1 |
+| **001** ventana y arrastre | Una `WebviewWindow` transparente por instancia, hit-test alfa +4 px, arrastre 1:1, clic vs. arrastre, posición/monitor recordados, always-on-top, instancia única, foco | 1 (esqueleto) · 2 (motor) · 3 (cierre y medición) | `src-tauri/src/ventana.rs`, `src-tauri/src/instancias.rs`, `src-tauri/src/main.rs`, `src-tauri/src/comandos.rs`, `src/instancia.ts`, `src/hit-test.ts`, `src/estilos.css`, `src-tauri/capabilities/default.json` | 13 CA: hp-static (`CA-001-12` por código) · pc-auto `medir.ps1` · manual `CA-001-6/PT-23`, `CA-001-8/9/PT-24` |
+| **002** animación y sprites | Motor de acciones genéricas (loop/puntual/desconocido), temporizadores + CSS `steps()`, respiración, ritmo por instancia, reducir animaciones | 3 (motor Web) · 2 (packs con cifras D17) | `src/animacion.ts`, `src/animacion-frames.ts`, `src/eventos.ts`, `src/estilos.css`, `packs/bugs-bunny/manifest.json`, `packs/shrek-donkey/manifest.json` | 11 CA: hp-auto `CA-002-1` (node/jq), `CA-002-8` (grep) · pc-auto `medir.ps1`/`Get-Counter` · manual `CA-002-2/3` |
+| **003** configuración y persistencia | `config.json` versionado con `instancias[]` + huérfanas, validación fila a fila, atómica y agrupada, respaldo corrupto, panel ⋮ de 7 controles, bandeja de 3 entradas, tema oscuro medido | 1 (esqueleto `config.rs` + tokens) · 2 (Rust completo) · 3 (panel/bandeja/tema) | `src-tauri/src/config.rs`, `src-tauri/src/instancias.rs`, `src-tauri/src/bandeja.rs`, `src-tauri/src/arranque.rs`, `src-tauri/src/comandos.rs`, `src/panel.ts`, `src/tema.css`, `src/estilos.css`, `src/tipos.ts` | 17 CA: pc-auto `medir.ps1`/JSON · manual `CA-003-2/3/4/13/15/16/17/8/9` · `CA-003-14` requiere contraste medido |
+| **004** empaquetado y arranque | Release en pc, `.exe` 5–10 MB, `.msi`+NSIS, `packs\` junto al `.exe`, arranque HKCU reversible, SmartScreen en README, RAM 0/1/10 y CPU ≤ 3 % | 1 (`tauri.conf.json`, README semilla, `medir.ps1` esqueleto) · 3 (empaquetado, arranque, README completo, `medir.ps1` completo) | `package.json`, `src-tauri/Cargo.toml`, `src-tauri/tauri.conf.json`, `src-tauri/src/arranque.rs`, `src-tauri/src/bandeja.rs`, `README.md`, `tools/medir.ps1` | 12 CA: hp-static `CA-004-11/12` · pc-only `CA-004-1..4/6..9` · manual `CA-004-5/10`, PT-21/22/31 |
+| **005** catálogo de packs | Contrato `manifest.json`, descubrimiento en 2 rutas, validación pura con `PK-01…PK-10`, catálogo en bandeja y ⋮, pack de fábrica Bugs y burro de Shrek de prueba | 1 (pack mínimo `bugs-bunny` + `base.png`) · 2 (contrato completo, packs de prueba, `packs-core`) · 3 (selector en bandeja/⋮) | `src-tauri/crates/packs-core/{Cargo.toml,src/lib.rs,tests/validacion.rs}`, `src-tauri/src/packs.rs`, `src-tauri/src/comandos.rs`, `packs/bugs-bunny/**`, `packs/shrek-donkey/**`, `packs-prueba/**`, `scripts/generar-sprites.mjs`, `scripts/test-packs.mjs` | 11 CA: hp-auto `CA-005-1` (JSON), `CA-005-11` (`npm run test -- packs` → `cargo test -p packs-core`) · pc-auto `medir.ps1` · manual `CA-005-4/7/9/10` |
+| **Transversal** tema oscuro | Tokens `--fondo #121212`…, contraste ≥ 4,5:1 / 3:1, `solo-color=0`, `prefers-reduced-motion` | 1 (tokens base) · 3 (tema completo y medición) | `src/tema.css`, `src/estilos.css`, `tools/medir.ps1` (`-Que contraste`) | `CA-003-14` (pc-auto), `CA-002-7` (pc-auto + manual) |
+| **Transversal** estructura | Cada `.ts`/`.rs` ≤ ~400 líneas; módulos por responsabilidad | todos | todos los `.ts`/`.rs` | `PT-38` (hp-auto `find … | xargs wc -l`; pc: comando PowerShell del índice) |
+| **Transversal** `tools\medir.ps1` | Herramienta única para todos los `-Que` | 1 (esqueleto con ramas) · 2 (`validar-packs`, `packs`, `descartes`, `catalogo`) · 3 (completa) | `tools/medir.ps1` | pc-only (PowerShell) |
 
-## 2. Criterios de aceptación — comando exacto y verificación
+## 2. Criterios de aceptación — comando exacto, verde y tipo
 
-### 2.1 Ficha 005 (catálogo de packs) — lote 2
+Leyenda: **hp-auto** = corre en hp y la salida decide; **static-hp** = grep/línea en hp; **pc-auto** =
+PowerShell/`medir.ps1`/`Get-Process` en pc (hoy `sin verificar en hp · pendiente en pc`); **manual** = ojo
+o acción humana en pc.
 
-| CA | Qué exige | Comando exacto (pc) | Verde si | Verificación en hp |
+### 2.1 Ficha 005 — catálogo de packs (lote 2; CA-005-1 y 11 también en lote 1/2)
+
+| CA | Comando exacto (pc salvo nota) | Verde si | Tipo |
+|---|---|---|---|
+| CA-005-1 | en hp: `node -e "const m=require('./packs/bugs-bunny/manifest.json'); if(m.id!=='bugs-bunny') process.exit(1); console.log('bugs-bunny valido')"` · en pc: `powershell -File .\tools\medir.ps1 -Que validar-packs` | `bugs-bunny` válido y 0 descartados en `packs\` | hp-auto (JSON) + pc-auto |
+| CA-005-2 | copiar `packs\shrek-donkey` a `%APPDATA%\CompanionPets\packs\`, reabrir; `powershell -File .\tools\medir.ps1 -Que packs` | `shrek-donkey` en el catálogo con `nombre` y `miniatura` | pc-auto |
+| CA-005-3 | copiar `bugs-bunny` a `%APPDATA%\CompanionPets\packs\`, reabrir; `powershell -File .\tools\medir.ps1 -Que packs -Id bugs-bunny` | una sola entrada, `ruta` de usuario | pc-auto |
+| CA-005-4 | copiar `packs-prueba\pk-04-script` a `%APPDATA%\CompanionPets\packs\`, reabrir; `Get-Process -Name CompanionPets` | proceso vivo, no en catálogo, aviso con `PK-04` | pc-auto + manual |
+| CA-005-5 | copiar `packs-prueba\pk-01-sin-manifest`, `pk-02-sin-version`, `pk-04-script`, `pk-05-falta`, `pk-07-sprite` a `%APPDATA%\CompanionPets\packs\`; reabrir; `powershell -File .\tools\medir.ps1 -Que descartes` | una línea por pack con `<carpeta>` y el texto de §11.3, códigos `PK-01,02,04,05,07` | pc-auto |
+| CA-005-6 | copiar `packs-prueba\pk-04-script` y `pk-04-ruta`; `powershell -File .\tools\medir.ps1 -Que descartes`; `Get-Process -Name CompanionPets` | `PK-04` y `PK-07`; sin procesos hijos nuevos | pc-auto |
+| CA-005-7 | copiar `packs\shrek-donkey` a `%APPDATA%\CompanionPets\packs\`, instanciar; `powershell -File .\tools\medir.ps1 -Que eventos -Instancia <id burro> -Segundos 180` | eventos `orejas`, `rebuzno`, `cola` dentro de sus rangos; `git status --short src-tauri src` vacío | pc-auto + manual |
+| CA-005-8 | copiar `packs-prueba\pk-10-speak` a `%APPDATA%\CompanionPets\packs\`, reabrir; `powershell -File .\tools\medir.ps1 -Que descartes -Acciones` | pack válido y «acción <id> ignorada» con `tipo speak` | pc-auto |
+| CA-005-9 | `powershell -File .\tools\medir.ps1 -Que catalogo` | ningún `id` descartado en catálogo, bandeja ni ⋮ | pc-auto + manual |
+| CA-005-10 | instanciar el burro, cambiar cm y quitarlo; `git status --short src-tauri src` | sin cambios de código; el burro se lista, anima, redimensiona y quita | manual/pc |
+| CA-005-11 | en hp: `PATH="$HOME/.cargo/bin:$PATH" npm run test -- packs` · en pc: `npm run test -- packs` | `cargo test -p packs-core` imprime casos y pasa; no abre ventanas | hp-auto (si el registro de crates responde) + pc-auto |
+
+### 2.2 Ficha 001 — ventana y arrastre (lotes 1–3)
+
+| CA | Comando exacto (pc) | Verde si | Tipo |
+|---|---|---|---|
+| CA-001-1 | `powershell -File .\tools\medir.ps1 -Que pixel -Ventana CompanionPets -Punto 8,8` | `IGUAL` (diff ≤ 3/canal) | pc-auto |
+| CA-001-2 | `powershell -File .\tools\medir.ps1 -Que rect -Instancia <id>` (panel cerrado) | ancho = alto×base/alto (±2 px); alto = proporcion_alto×alto_util (±2 px) | pc-auto |
+| CA-001-3 | `powershell -File .\tools\medir.ps1 -Que clic-fondo` | clic llega a la ventana de atrás; panel no se abre | pc-auto |
+| CA-001-4 | `powershell -File .\tools\medir.ps1 -Que clic-cuerpo` | abre el ⋮ de esa instancia; ninguna otra cambia | pc-auto |
+| CA-001-5 | `powershell -File .\tools\medir.ps1 -Que arrastre -Dx 200 -Dy 120` | Δx 200±1, Δy 120±1, tamaño sin cambios | pc-auto |
+| CA-001-6 | `powershell -File .\tools\medir.ps1 -Que clic-vs-arrastre` + manual (PT-23) | clic ≤4 px/≤250 ms abre panel; 40 px mueve y no abre | pc-auto + manual |
+| CA-001-7 | mover, «Salir», relanzar; `powershell -File .\tools\medir.ps1 -Que posiciones` | coordenadas iguales al JSON (±0 px) | pc-auto |
+| CA-001-8 | mover a 2.º monitor, reiniciar; `powershell -File .\tools\medir.ps1 -Que posiciones` | cada instancia con su `monitor` y x/y | pc-auto (2 monitores) |
+| CA-001-9 | con 2 pantallas: mover, desconectar, reabrir; `Get-Content "$env:APPDATA\CompanionPets\config.json"` | en primario y `monitor`/x/y originales intactos en JSON | pc-auto/manual |
+| CA-001-10 | `powershell -File .\tools\medir.ps1 -Que zorder -Instancia <id>` con navegador delante | activa→encima; apagada→detrás; otras iguales | pc-auto |
+| CA-001-11 | `powershell -File .\tools\medir.ps1 -Que zorder -Solapadas 3` | la de atrás pasa delante; JSON sin campo de orden | pc-auto |
+| CA-001-12 | lanzar `.exe` dos veces; `(Get-Process -Name CompanionPets).Count` · hp-static: `grep -n "single_instance\|single-instance" src-tauri/Cargo.toml src-tauri/src/main.rs` | `1` · grep con ≥1 línea de instancia única | pc-auto + static-hp |
+| CA-001-13 | con Bloc de notas en primer plano; `powershell -File .\tools\medir.ps1 -Que foco -Ventana "Sin título: Bloc de notas"` | foco sigue en el Bloc de notas | pc-auto |
+| CA-001-14 | «Salir»; `Get-Process -Name CompanionPets -ErrorAction SilentlyContinue` | sin líneas | pc-auto |
+
+### 2.3 Ficha 002 — animación y sprites (lote 2 packs, lote 3 motor)
+
+| CA | Comando exacto | Verde si | Tipo |
+|---|---|---|---|
+| CA-002-1 | en hp: `node -e "const a=require('./packs/bugs-bunny/manifest.json').acciones; const g=id=>a.find(x=>x.id===id); const ok=g('parpadeo').frames===2&&g('parpadeo').duracion_frame_ms===120&&g('parpadeo').cada_min_s===3&&g('parpadeo').cada_max_s===7&&g('zanahoria').frames===8&&g('zanahoria').cada_min_s===20&&g('zanahoria').cada_max_s===60; console.log(ok?'D17 OK':'D17 FAIL'); process.exit(ok?0:1)"` · en pc: `Get-Content .\packs\bugs-bunny\manifest.json \| ConvertFrom-Json \| Select-Object -ExpandProperty acciones \| Format-Table id,tipo,frames,duracion_frame_ms,cada_min_s,cada_max_s` | `D17 OK` · tabla con `parpadeo 2/120/3/7` y `zanahoria 8/20/60` | hp-auto + pc-auto |
+| CA-002-2 | manual 60 s en ritmo normal | 8–20 parpadeos, ojo cerrado ≤ ~200 ms | manual |
+| CA-002-3 | manual 3 min | 3–9 zanahorias, masticación 1–2 s | manual |
+| CA-002-4 | `powershell -File .\tools\medir.ps1 -Que eventos -Instancia <id> -Segundos 60` con 2 mascotas a ritmos distintos | rápido sube, lento baja, la otra ±0 | pc-auto |
+| CA-002-5 | copiar el burro a `packs\` o usuario, reabrir; `powershell -File .\tools\medir.ps1 -Que eventos -Instancia <id> -Segundos 180` | `orejas`, `rebuzno`, `cola` dentro de rangos | pc-auto |
+| CA-002-6 | copiar `packs-prueba\pk-10-speak`, reabrir; `Get-Process -Name CompanionPets` + aviso | proceso vivo, se anima, aviso «acción <id> ignorada» | pc-auto |
+| CA-002-7 | activar «Reducir animaciones» en Windows, reabrir; `powershell -File .\tools\medir.ps1 -Que respiracion -Instancia <id>` + manual | «respiración: desactivada»; sigue parpadeando y comiendo | pc-auto + manual |
+| CA-002-8 | en hp: `grep -rn "requestAnimationFrame" src/` | sin líneas (o solo en comentario justificado) | static-hp |
+| CA-002-9 | `Get-Counter '\Process(CompanionPets*)\% Processor Time' -SampleInterval 1 -MaxSamples 60` | media ≤ 3 % | pc-auto |
+| CA-002-10 | `powershell -File .\tools\medir.ps1 -Que sprites -Pack packs\bugs-bunny` | por acción: ancho = ancho_pose×frames (±0), alto igual (±0), esquina alfa 0 | pc-auto |
+| CA-002-11 | quitar instancia en vuelo; `powershell -File .\tools\medir.ps1 -Que eventos -Instancia <id> -Segundos 60` | «instancia inexistente», sin errores de consola | pc-auto |
+
+### 2.4 Ficha 003 — configuración y persistencia (lotes 1–3)
+
+| CA | Comando exacto | Verde si | Tipo |
+|---|---|---|---|
+| CA-003-1 | `Get-Content "$env:APPDATA\CompanionPets\config.json" \| ConvertFrom-Json \| Select-Object schema_version` | `1` | pc-auto |
+| CA-003-2 | cambiar los 6 controles editables (con `nombre`) y mover; «Salir»; relanzar; `Get-Content "$env:APPDATA\CompanionPets\config.json"` | JSON con los 7 valores (nombre, personaje, tamaño, ritmo, opacidad, siempre encima, posición) y la app igual | pc-auto + manual |
+| CA-003-3 | `(Get-Item "$env:APPDATA\CompanionPets\config.json").LastWriteTime` dos veces separadas 60 s sin tocar | misma fecha | pc-auto + manual |
+| CA-003-4 | `Get-ChildItem "$env:APPDATA\CompanionPets\" -Filter "*.tmp"` durante arrastre + parseo del JSON | sin `.tmp` huérfanos; JSON siempre parsea | pc-auto |
+| CA-003-5 | añadir 11 desde la bandeja; `(Get-Content "$env:APPDATA\CompanionPets\config.json" \| ConvertFrom-Json).instancias.Count` | `10` y motivo en panel global | pc-auto |
+| CA-003-6 | con 3 instancias anotadas, quitar la 2.ª; `Get-Content "$env:APPDATA\CompanionPets\config.json" \| ConvertFrom-Json \| Select-Object -ExpandProperty instancias` | las 2 restantes conservan todos sus valores | pc-auto |
+| CA-003-7 | quitar todas; `Get-Process -Name CompanionPets` | proceso vivo + icono de bandeja | pc-auto |
+| CA-003-8 | `powershell -File .\tools\medir.ps1 -Que panel -Instancia <id>` + manual | 7 controles con etiqueta textual; ningún ajuste ajeno | pc-auto + manual |
+| CA-003-9 | `powershell -File .\tools\medir.ps1 -Que bandeja` | exactamente «Añadir mascota», «Arrancar con Windows», «Salir» | pc-auto (menú) + manual |
+| CA-003-10 | poner 10 cm; `powershell -File .\tools\medir.ps1 -Que alto -Instancia <id>` | 378±2 px en 1080 útiles; cm recalculado 10±0,1 | pc-auto |
+| CA-003-11 | mover de 1080 a 1440 útiles; `Get-Content "$env:APPDATA\CompanionPets\config.json"` | `proporcion_alto` igual; `tamano_cm` recalculado; ⋮ lo muestra | pc-auto |
+| CA-003-12 | opacidad 0,35; `powershell -File .\tools\medir.ps1 -Que alpha -Instancia <id> -Panel abierto` | personaje alfa ≈0,35; panel 1,0 | pc-auto |
+| CA-003-13 | escribir `basura{` en `config.json`, reabrir; `Get-ChildItem "$env:APPDATA\CompanionPets\*.bak-*"` | ≥1 `.bak-*`; JSON nuevo parsea | pc-auto |
+| CA-003-14 | `powershell -File .\tools\medir.ps1 -Que contraste` | texto ≥4,5:1; grande/controles ≥3:1; `solo-color=0` | pc-auto |
+| CA-003-15 | `powershell -File .\tools\medir.ps1 -Que foco` + manual | anillo visible en cada control, orden §9.2; Tab recorre 7; Esc cierra y devuelve foco | pc-auto + manual |
+| CA-003-16 | `powershell -File .\tools\medir.ps1 -Que panel -Instancia <id>` + manual | «10 cm» como texto, no solo slider | pc-auto + manual |
+| CA-003-17 | `powershell -File .\tools\medir.ps1 -Que panel -Instancia <id>`; «Salir» desde bandeja; `Get-Process -Name CompanionPets -ErrorAction SilentlyContinue` | ⋮ sin «Salir»/«Añadir mascota»/«Arrancar con Windows»; sin procesos tras Salir | pc-auto + manual |
+
+### 2.5 Ficha 004 — empaquetado y arranque (lotes 1 y 3)
+
+| CA | Comando exacto | Verde si | Tipo |
+|---|---|---|---|
+| CA-004-1 | `npm run tauri build` → `Get-Item .\src-tauri\target\release\CompanionPets.exe` | sin error; archivo existe | pc-only |
+| CA-004-2 | `(Get-Item .\src-tauri\target\release\CompanionPets.exe).Length / 1MB` | entre 5 y 10 | pc-only |
+| CA-004-3 | `Get-ChildItem .\src-tauri\target\release\bundle -Recurse -Include *.msi,*.exe` | ≥1 `.msi` y ≥1 NSIS | pc-only |
+| CA-004-4 | `Get-ChildItem .\src-tauri\target\release\packs -Directory` | `bugs-bunny` con `manifest.json` y `sprites\` | pc-only |
+| CA-004-5 | activar → `Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run`; desactivar → repetir | activa: entrada con ruta del `.exe`; desactiva: sin entrada en Run ni Programador | pc-auto + manual (PT-19) |
+| CA-004-6 | `powershell -File .\tools\medir.ps1 -Que red -Minutos 5` | cero conexiones salientes del proceso e hijos WebView2 | pc-auto |
+| CA-004-7 | `powershell -File .\tools\medir.ps1 -Que ram -Mascotas 0`, `-Mascotas 1`, `-Mascotas 10` | imprime `WorkingSet64` sumado; terna `base`/`total_1`/`total_10` escrita en §7 del SDD con fecha y pantalla; base ≤ 60 MB, ≤ 40 MB/mascota, 10 ≤ 460 MB | pc-auto |
+| CA-004-8 | `Get-Counter '\Process(CompanionPets*)\% Processor Time' -SampleInterval 1 -MaxSamples 60` | media ≤ 3 % | pc-auto |
+| CA-004-9 | `powershell -File .\tools\medir.ps1 -Que ram -Mascotas 10 -Horas 8` | final ≤ inicial × 1,10 | pc-auto (largo) |
+| CA-004-10 | desinstalar; `Test-Path "$env:APPDATA\CompanionPets\config.json"` + comando CA-004-5 | `True` y sin entrada de arranque | manual (PT-22) |
+| CA-004-11 | en hp: `grep -c "SmartScreen" README.md` · en pc: `Select-String -Path .\README.md -Pattern "SmartScreen"` | ≥1 línea con el aviso y cómo continuar | static-hp |
+| CA-004-12 | en hp: `grep -n "CompanionPets" src-tauri/tauri.conf.json package.json && ! grep -rn "BugsBunnyPet" src-tauri/tauri.conf.json package.json` | `CompanionPets` en ambos; sin restos de `BugsBunnyPet` | static-hp |
+
+### 2.6 PT del SDD §14 sin CA propio o que cruzan fichas
+
+| PT | Comando exacto / cómo | Verde si | Tipo | Lote |
 |---|---|---|---|---|
-| CA-005-1 | Pack de fábrica válido | `powershell -File .\tools\medir.ps1 -Que validar-packs` | `bugs-bunny` válido, 0 descartados en `packs\` | pc-auto |
-| CA-005-2 | Pack usuario descubierto | copiar pack válido a `%APPDATA%\CompanionPets\packs\`, reabrir; `powershell -File .\tools\medir.ps1 -Que packs` | `id` en catálogo con `nombre` y miniatura | pc-auto |
-| CA-005-3 | Prioridad usuario | `... -Que packs -Id bugs-bunny` | una entrada y `ruta` de usuario | pc-auto |
-| CA-005-4 | Pack roto no tumba app | manifest inválido en `%APPDATA%\…\packs\`, reabrir; `Get-Process -Name CompanionPets` | proceso responde, catálogo sin él, panel global con `PK-0x` | pc-auto + manual |
-| CA-005-5 | Rechazo con motivo exacto | 5 packs de prueba (PK-01,02,04,05,07); `... -Que descartes` | una línea por pack con `<carpeta>` y texto §11.3 | pc-auto |
-| CA-005-6 | Pack no ejecuta código | manifest con `"script":"run.bat"` y sprite `..\base.png`; `... -Que descartes` | PK-04 y PK-07; cero procesos hijos | pc-auto |
-| CA-005-7 | Acciones genéricas (burro) | `... -Que eventos -Instancia <id burro> -Segundos 180` | eventos `orejas`, `rebuzno`, `cola` dentro de rangos; `git status` sin cambios en `src-tauri` | pc-auto + manual |
-| CA-005-8 | Acción desconocida | pack con `tipo:"speak"`, reabrir; `... -Que descartes -Acciones` | pack válido + «acción <id> ignorada» con `tipo` | pc-auto |
-| CA-005-9 | Catálogo sin descartados | `... -Que catalogo` | `id` descartados no aparecen en bandeja ni ⋮ | pc-auto + manual |
-| CA-005-10 | Contrato genérico (burro) | copiar burro, instanciar, cambiar tamaño, quitar; `git status --short src-tauri src` | sin cambios de código | manual/pc |
-| CA-005-11 | Validación pura testeable | `npm run test -- packs` | batería del módulo `packs` pasa; no abre ventanas | **hp-auto** si el runner es Node/TS; pc-auto si es Rust (`cargo test`) |
+| PT-28 | renombrar carpeta de pack en uso, reabrir; `Get-Content "$env:APPDATA\CompanionPets\config.json"`; restaurar y reabrir | fila en `instancias_huerfanas` con x/y; vuelve al restaurar | pc-auto | 2/3 |
+| PT-29 | añadir a mano `"campo_futuro": 1` a una instancia, cambiar tamaño en ⋮, releer JSON | `campo_futuro` sigue | pc-auto | 2 |
+| PT-30 | instalar con 3 mascotas; `Get-Content "$env:APPDATA\CompanionPets\config.json"` | las 3 con posiciones | pc-auto | 3 |
+| PT-31 | copiar `.exe`+`packs\` a otra carpeta → arranca; copiar solo `.exe` → packs de usuario + aviso | según ficha 004 | manual | 3 |
+| PT-32 | duplicar `bugs-bunny` en usuario; `powershell -File .\tools\medir.ps1 -Que packs -Id bugs-bunny` | una entrada, de usuario | pc-auto | 2 |
+| PT-33 | `packs-prueba\*` en usuario; `powershell -File .\tools\medir.ps1 -Que descartes` | una línea por código con texto §11.3 | pc-auto | 2 |
+| PT-34 | `powershell -File .\tools\medir.ps1 -Que catalogo` + abrir «Añadir mascota» | sin descartados; con miniatura | pc-auto + manual | 2/3 |
+| PT-35 | dos instancias `bugs-bunny` a 5 y 15 cm, reabrir; `powershell -File .\tools\medir.ps1 -Que instancias` | dos filas con `id` distintos y valores propios | pc-auto | 2/3 |
+| PT-36 | 3 mascotas; cambiar ritmo/opacidad/encima de la 1.ª; `powershell -File .\tools\medir.ps1 -Que instancias` | 1.ª nueva, otras intactas | pc-auto | 2/3 |
+| PT-37 | `powershell -File .\tools\medir.ps1 -Que panel -Instancia <id>` y `-Que bandeja` | 7 controles del ⋮; 3 entradas de bandeja | pc-auto + manual | 3 |
+| PT-38 | hp: `find src src-tauri/src -type f \( -name '*.ts' -o -name '*.rs' \) -exec wc -l {} + \| awk '$1>400 && $2!="total"'` · pc: `Get-ChildItem .\src,.\src-tauri\src -Recurse -Include *.ts,*.tsx,*.rs \| ForEach-Object { [pscustomobject]@{F=$_.FullName;N=(Get-Content $_).Count} } \| Where-Object { $_.N -gt 400 }` | sin líneas | static-hp | todos |
+| PT-39 | `powershell -File .\tools\medir.ps1 -Que alpha -Instancia <id> -Panel abierto` con opacidad 0,35 | personaje ≈0,35; panel 1,0 | pc-auto | 3 |
 
-### 2.2 Ficha 001 (ventana y arrastre) — lotes 2 y 3
+**Mapa PT → CA (resumen):** PT-01→CA-001-1 · PT-02→CA-001-3 · PT-03→CA-001-5 · PT-04→CA-001-7/8 ·
+PT-05→CA-002-1/2/3 · PT-06→CA-002-5/CA-005-7/10 · PT-07→CA-005-4 · PT-08→CA-003-5 · PT-09→CA-003-10/11 ·
+PT-10→CA-003-2/3/4 · PT-11→CA-004-7 · PT-12→CA-002-9/CA-004-8 · PT-13→CA-004-2 · PT-14→CA-003-14 ·
+PT-15→CA-003-15/16 · PT-16→CA-004-6 · PT-17→CA-001-14 · PT-18→CA-001-12 · PT-19→CA-004-5 · PT-20→CA-003-13 ·
+PT-21→CA-004-11 · PT-22→CA-004-10 · PT-23→CA-001-6 · PT-24→CA-001-8/9 · PT-25→CA-002-10 · PT-26→CA-002-4 ·
+PT-27→CA-002-7 · PT-28→§2.6 · PT-29→§2.6 · PT-30→§2.6 · PT-31→§2.6 · PT-32→§2.6 · PT-33→§2.6 · PT-34→§2.6 ·
+PT-35→§2.6 · PT-36→§2.6 · PT-37→§2.6 · PT-38→§2.6 · PT-39→§2.6.
 
-| CA | Qué exige | Comando exacto (pc) | Verde si | Verificación en hp |
-|---|---|---|---|---|
-| CA-001-1 | Ventana transparente sin bordes ni sombra | `powershell -File .\tools\medir.ps1 -Que pixel -Ventana CompanionPets -Punto 8,8` | `IGUAL` (diff ≤ 3/canal) | pc-auto |
-| CA-001-2 | Rect = dibujo (panel cerrado) | `... -Que rect -Instancia <id>` | ancho = alto×base/alto (±2 px); alto = proporcion_alto×alto_util (±2 px) | pc-auto |
-| CA-001-3 | Click-through transparente | `... -Que clic-fondo` | clic a ventana de atrás; panel no se abre | pc-auto |
-| CA-001-4 | Cuerpo interactivo | `... -Que clic-cuerpo` | abre el ⋮ de esa instancia; ninguna otra cambia | pc-auto |
-| CA-001-5 | Arrastre 1:1 | `... -Que arrastre -Dx 200 -Dy 120` | Δx 200±1, Δy 120±1, tamaño sin cambios | pc-auto |
-| CA-001-6 | Clic vs. arrastre | `... -Que clic-vs-arrastre` | clic ≤4 px/≤250 ms abre panel; 40 px mueve y no abre | pc-auto + manual (PT-23) |
-| CA-001-7 | Posición recordada | mover, Salir, relanzar; `... -Que posiciones` | iguales al JSON (±0 px) | pc-auto |
-| CA-001-8 | Monitor recordado | mover a 2.º monitor, reiniciar; `... -Que posiciones` | cada instancia con su `monitor` y x/y | pc-auto (requiere 2 monitores) |
-| CA-001-9 | Monitor desconectado | 2 pantallas: mover, desconectar, reabrir; `Get-Content "$env:APPDATA\CompanionPets\config.json"` | en primario, `monitor`/x/y originales intactos en JSON | pc-auto/manual |
-| CA-001-10 | Siempre encima por instancia | `... -Que zorder -Instancia <id>` con navegador delante | activa→encima; apagada→detrás; otras iguales | pc-auto |
-| CA-001-11 | Arrastrar trae al frente sin persistir | `... -Que zorder -Solapadas 3` | la de atrás pasa delante; JSON sin campo de orden | pc-auto |
-| CA-001-12 | Instancia única | lanzar el `.exe` dos veces; `(Get-Process -Name CompanionPets).Count` | `1` | pc-auto |
-| CA-001-13 | No roba foco | con Bloc de notas en primer plano; `... -Que foco -Ventana "Sin título: Bloc de notas"` | foco sigue en el Bloc de notas | pc-auto |
-| CA-001-14 | Salir no deja nada vivo | «Salir»; `Get-Process -Name CompanionPets -ErrorAction SilentlyContinue` | sin líneas | pc-auto |
+### 2.7 Qué queda siempre manual (nunca «verde» desde hp)
 
-### 2.3 Ficha 002 (animación y sprites) — lote 3
+CA-002-2 (parpadeo a ojo) · CA-002-3 (zanahoria a ojo) · CA-001-6/PT-23 (umbral de bordes) · CA-001-8/9 y
+PT-24 (segundo monitor / DPI mixto si no hay 2 pantallas) · CA-004-5/PT-19 (reinicio de sesión) ·
+CA-004-10/PT-22 (desinstalar) · PT-21 (SmartScreen en pc limpio) · PT-31 (`.exe` movido) · CA-004-9 (8 h) ·
+CA-002-7 (a ojo, sigue parpadeando) · CA-005-10 (contrato genérico) y partes visuales de CA-005-4/7/9,
+CA-003-2/3/8/9/13/15/16/17, CA-001-6.
 
-| CA | Qué exige | Comando exacto | Verde si | Verificación en hp |
-|---|---|---|---|---|
-| CA-002-1 | Bugs D17 en el manifest | `Get-Content .\packs\bugs-bunny\manifest.json \| ConvertFrom-Json \| Select-Object -ExpandProperty acciones \| Format-Table id,tipo,frames,duracion_frame_ms,cada_min_s,cada_max_s` | `parpadeo` 2 frames/120/3/7; `zanahoria` 8/20/60 | **hp-auto** (con `jq`/node sobre el JSON) + pc-auto |
-| CA-002-2 | Parpadeo en pantalla | manual 60 s | 8–20 parpadeos, ojo cerrado ≤ ~200 ms | manual |
-| CA-002-3 | Zanahoria en pantalla | manual 3 min | 3–9 zanahorias, masticación 1–2 s | manual |
-| CA-002-4 | Ritmo solo escala su instancia | `... -Que eventos -Instancia <id> -Segundos 60` con 2 mascotas | rápido sube, lento baja, la otra ±0 | pc-auto |
-| CA-002-5 | Pack con acciones inventadas | copiar burro a `packs\`, reabrir; `... -Que eventos -Instancia <id> -Segundos 180` | eventos de `orejas`, `rebuzno`, `cola` dentro de sus rangos | pc-auto |
-| CA-002-6 | Tipo desconocido no tumba | pack con `tipo:"speak"`, reabrir | proceso vivo, se anima con las demás, panel global dice «acción <id> ignorada» | pc-auto |
-| CA-002-7 | Reducir animaciones | activar en Windows, reabrir; `... -Que respiracion -Instancia <id>` | «respiración: desactivada»; manual: sigue parpadeando y comiendo | pc-auto + manual |
-| CA-002-8 | Sin `requestAnimationFrame` continuo | `Select-String -Path .\src\*.ts,.\src\**\*.ts -Pattern "requestAnimationFrame"` | ninguna línea (o justificada en comentario) | **static-hp** (`grep -rn`) |
-| CA-002-9 | CPU en reposo con 10 | `Get-Counter '\Process(CompanionPets*)\% Processor Time' -SampleInterval 1 -MaxSamples 60` | media ≤ 3 % | pc-auto |
-| CA-002-10 | Sprite sheets coherentes | `powershell -File .\tools\medir.ps1 -Que sprites -Pack packs\bugs-bunny` | ancho = ancho_pose×frames (±0), alto igual (±0), esquina alfa 0 | pc-auto |
-| CA-002-11 | Quitar cancela temporizadores | quitar instancia en vuelo; `... -Que eventos -Instancia <id>` 60 s | «instancia inexistente», sin errores en consola | pc-auto |
+### 2.8 Criterios de aceptación del índice y de los lotes
 
-### 2.4 Ficha 003 (configuración y persistencia) — lote 3
+- Índice legible y con comando exacto por CA automatizable (esta tarea).
+- `ls .joz-plane/contexto/planes/lotes/*.md | wc -l` = **3** (entre 3 y 6).
+- Cobertura: 65/65 CA (14+11+17+12+11) presentes en este archivo (`grep -oE 'CA-[0-9]{3}-[0-9]+'` únicos).
 
-| CA | Qué exige | Comando exacto | Verde si | Verificación en hp |
-|---|---|---|---|---|
-| CA-003-1 | JSON con `schema_version` | `Get-Content "$env:APPDATA\CompanionPets\config.json" \| ConvertFrom-Json \| Select-Object schema_version` | `1` | pc-auto |
-| CA-003-2 | Persistencia de 7 valores por mascota | cambiar 6 controles + posición, Salir, relanzar; `Get-Content "$env:APPDATA\CompanionPets\config.json"` | JSON con nombre, personaje, tamaño, ritmo, opacidad, siempre encima y posición; app los muestra igual | pc-auto |
-| CA-003-3 | No escribe sin cambios | `(Get-Item "$env:APPDATA\CompanionPets\config.json").LastWriteTime` ×2 separadas 60 s | misma fecha | pc-auto |
-| CA-003-4 | Escritura atómica | `Get-ChildItem "$env:APPDATA\CompanionPets\" -Filter "*.tmp"` durante arrastre | ningún `.tmp` huérfano; JSON parsea siempre | pc-auto |
-| CA-003-5 | Techo de 10 | añadir 11; `(Get-Content ... \| ConvertFrom-Json).instancias.Count` | `10` y motivo en panel global | pc-auto |
-| CA-003-6 | Quitar del medio no corre las demás | quitar 2.ª de 3; `... Select -Expand instancias` | las dos restantes conservan todo | pc-auto |
-| CA-003-7 | Quitar última deja app viva | quitar todas; `Get-Process -Name CompanionPets` | proceso vivo + icono de bandeja | pc-auto |
-| CA-003-8 | ⋮ de 7 controles y nada más | `... -Que panel -Instancia <id>` | 7 controles con etiqueta textual; ningún ajuste de otra | pc-auto + manual |
-| CA-003-9 | Bandeja con 3 entradas exactas | `... -Que bandeja` | «Añadir mascota», «Arrancar con Windows», «Salir» y nada más | pc-auto |
-| CA-003-10 | 10 cm = 378 px | poner 10 cm; `... -Que alto -Instancia <id>` | 378±2 px en 1080 útiles; cm recalculado 10±0,1 | pc-auto |
-| CA-003-11 | Proporción sobrevive monitor | mover 1080→1440; `Get-Content "$env:APPDATA\CompanionPets\config.json"` | `proporcion_alto` igual; `tamano_cm` recalculado | pc-auto |
-| CA-003-12 | Opacidad no afecta panel | 0,35; `... -Que alpha -Instancia <id> -Panel abierto` | personaje alfa ≈0,35; panel 1,0 | pc-auto |
-| CA-003-13 | Corrupto se respalda | `Set-Content ... "basura{"` → reabrir → `Get-ChildItem "$env:APPDATA\CompanionPets\*.bak-*"` | ≥1 `.bak-*` y JSON nuevo parsea | pc-auto |
-| CA-003-14 | Contraste oscuro | `... -Que contraste` | texto ≥4,5:1; grande/controles ≥3:1; `solo-color=0` | pc-auto |
-| CA-003-15 | Foco, teclado, etiquetas | `... -Que foco` + manual | anillo visible en cada control; Tab recorre 7; Esc cierra | pc-auto + manual |
-| CA-003-16 | Tamaño anunciado como número | manual + `... -Que panel -Instancia <id>` | «10 cm» como texto | pc-auto + manual |
-| CA-003-17 | Salir solo desde bandeja | `... -Que panel -Instancia <id>` + Salir + `Get-Process ...` | ⋮ sin Salir/Añadir/Arrancar; tras Salir sin procesos | pc-auto |
-
-### 2.5 Ficha 004 (empaquetado y arranque) — lote 3
-
-| CA | Qué exige | Comando exacto | Verde si | Verificación en hp |
-|---|---|---|---|---|
-| CA-004-1 | Release compila y produce `.exe` | `npm run tauri build` → `Get-Item .\src-tauri\target\release\CompanionPets.exe` | sin error y archivo existe | pc-only (hp no tiene cargo) |
-| CA-004-2 | `.exe` 5–10 MB | `(Get-Item .\src-tauri\target\release\CompanionPets.exe).Length / 1MB` | 5–10 | pc-only |
-| CA-004-3 | Existe instalador | `Get-ChildItem .\src-tauri\target\release\bundle -Recurse -Include *.msi,*.exe` | ≥1 `.msi` y ≥1 NSIS | pc-only |
-| CA-004-4 | `packs` junto al `.exe` | `Get-ChildItem .\src-tauri\target\release\packs -Directory` | `bugs-bunny` con manifest y `sprites\` | pc-only |
-| CA-004-5 | Arranque Windows reversible | activar → `Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run`; desactivar → repetir | activa: entrada con ruta del `.exe`; desactiva: no existe en Run ni Programador | pc-auto + manual (PT-19) |
-| CA-004-6 | Cero red | `... -Que red -Minutos 5` | cero conexiones salientes del proceso e hijos WebView2 | pc-auto |
-| CA-004-7 | RAM 0/1/10 | `... -Que ram -Mascotas 0|1|10` | imprime `WorkingSet64` sumado y terna escrita en §7 con fecha y pantalla | pc-auto |
-| CA-004-8 | CPU con 10 ≤ 3 % | `Get-Counter '\Process(CompanionPets*)\% Processor Time' -SampleInterval 1 -MaxSamples 60` | media ≤ 3 % | pc-auto |
-| CA-004-9 | Sin crecimiento 8 h | `... -Que ram -Mascotas 10 -Horas 8` o dos mediciones separadas 8 h | final ≤ inicial × 1,10 | pc-auto (largo) |
-| CA-004-10 | Desinstalar conserva config | desinstalar → `Test-Path "$env:APPDATA\CompanionPets\config.json"` + comando CA-004-5 | `True` y sin entrada de arranque | manual (PT-22) |
-| CA-004-11 | SmartScreen documentado | `Select-String -Path .\README.md -Pattern "SmartScreen"` | ≥1 línea con el aviso y cómo continuar | **static-hp** |
-| CA-004-12 | Nombre en un solo sitio | `Select-String -Path .\src-tauri\tauri.conf.json,.\package.json -Pattern "CompanionPets"` | aparece en ambos; sin restos de `BugsBunnyPet` | **static-hp** |
-
-### 2.6 Pruebas PT del SDD (§14) que no tienen CA numerado propio o cruzan fichas
-
-| PT | Qué | Tipo | Comando/cómo | Lote |
-|---|---|---|---|---|
-| PT-28 | Instancia huérfana conserva posición | comando | renombrar carpeta de pack en uso, reabrir; `Get-Content config.json` → fila en `instancias_huerfanas` con x/y; restaurar → vuelve | 2/3 (config + packs) |
-| PT-29 | Campos desconocidos se conservan (Q-05) | comando | añadir `"campo_futuro": 1` a una instancia, cambiar tamaño desde ⋮, releer JSON → sigue | 3 |
-| PT-30 | Reinstalar conserva mascotas | comando | instalar con 3 mascotas; JSON las 3 con posiciones | 3 (pc) |
-| PT-31 | `.exe` movido de carpeta | manual | copiar `.exe`+`packs\` → arranca; copiar solo `.exe` → packs de usuario + aviso | 3 |
-| PT-32 | Prioridad usuario sobre fábrica | comando | `medir.ps1 -Que packs -Id bugs-bunny` | 2 |
-| PT-33 | Los 10 códigos `PK-*` | comando | batería de packs; `-Que descartes` | 2 |
-| PT-34 | Catálogo sin descartados + miniatura | comando + manual | `-Que catalogo` + abrir «Añadir mascota» | 2 |
-| PT-35 | La instancia es la unidad | comando | dos bugs distintos (5 y 15 cm) → `-Que instancias` dos filas | 3 |
-| PT-36 | Independencia entre instancias | comando | 3 mascotas, cambiar ritmo/opacidad/encima de una → otras intactas | 3 |
-| PT-37 | Dos paneles con lo suyo y nada más | comando + manual | `-Que panel` y `-Que bandeja` | 3 |
-| PT-38 | ~400 líneas/archivo | comando | `Get-ChildItem .\src,.\src-tauri\src -Recurse -Include *.ts,*.tsx,*.rs \| ForEach-Object { [pscustomobject]@{F=$_.FullName;N=(Get-Content $_).Count} } \| Where-Object { $_.N -gt 400 }` | todos (**static-hp** con `find`/`wc -l`) |
-| PT-39 | Opacidad del personaje, no del panel | comando | `-Que alpha -Instancia <id> -Panel abierto` | 3 |
-
-## 2.6.1 Mapa PT → CA (para que ningún PT del SDD §14 quede sin destino)
-
-| PT | CA que lo verifica | Tipo | PT | CA que lo verifica | Tipo |
-|---|---|---|---|---|---|
-| PT-01 | CA-001-1 | pc-auto | PT-21 | CA-004-11 + manual | manual/static-hp |
-| PT-02 | CA-001-3 | pc-auto | PT-22 | CA-004-10 | manual |
-| PT-03 | CA-001-5 | pc-auto | PT-23 | CA-001-6 (umbral) | manual |
-| PT-04 | CA-001-7, CA-001-8 | pc-auto | PT-24 | manual (DPI mixto) | manual |
-| PT-05 | CA-002-1 + CA-002-2/3 | comando + manual | PT-25 | CA-002-10 | pc-auto |
-| PT-06 | CA-002-5, CA-005-7, CA-005-10 | comando + manual | PT-26 | CA-002-4 | pc-auto |
-| PT-07 | CA-005-4 | pc-auto | PT-27 | CA-002-7 | pc-auto + manual |
-| PT-08 | CA-003-5 | pc-auto | PT-28 | tabla 2.6 | pc-auto |
-| PT-09 | CA-003-10, CA-003-11 | pc-auto | PT-29 | tabla 2.6 | pc-auto |
-| PT-10 | CA-003-2, CA-003-3, CA-003-4 | pc-auto | PT-30 | tabla 2.6 | pc-auto |
-| PT-11 | CA-004-7 | pc-auto | PT-31 | tabla 2.6 | manual |
-| PT-12 | CA-002-9, CA-004-8 | pc-auto | PT-32 | tabla 2.6 | pc-auto |
-| PT-13 | CA-004-2 | pc-only | PT-33 | tabla 2.6 | pc-auto |
-| PT-14 | CA-003-14 | pc-auto | PT-34 | tabla 2.6 | pc-auto + manual |
-| PT-15 | CA-003-15, CA-003-16 | pc-auto + manual | PT-35 | tabla 2.6 | pc-auto |
-| PT-16 | CA-004-6 | pc-auto | PT-36 | tabla 2.6 | pc-auto |
-| PT-17 | CA-001-14 | pc-auto | PT-37 | tabla 2.6 | pc-auto + manual |
-| PT-18 | CA-001-12 | pc-auto | PT-38 | tabla 2.6 | **static-hp** |
-| PT-19 | CA-004-5 | manual + pc-auto | PT-39 | tabla 2.6 | pc-auto |
-| PT-20 | CA-003-13 | pc-auto | | | |
-
-## 3. Comandos de arranque esperados (para `package.json` y README)
+## 3. Comandos de arranque esperados
 
 ```powershell
 npm install
-npm run tauri dev        # desarrollo (requiere pc + Rust msvc)
-npm run tauri build      # release → src-tauri\target\release\CompanionPets.exe
-npm run test             # batería del contrato de packs (sin ventanas)
+npm run tauri dev        # pc con Rust msvc (hoy pc sin cargo)
+npm run tauri build      # pc → src-tauri\target\release\CompanionPets.exe
+npm run test -- packs    # pc/hp: cargo test -p packs-core (validación pura, sin ventanas)
+npm run build            # hp/pc: tsc --noEmit && vite build
 powershell -File .\tools\medir.ps1 -Que <que>
 ```
 
-En hp solo son ejecutables `npm install` (si hay red/registry) y `npm run test` /
-`npm run build` (frontend) — **no** `npm run tauri dev|build` (sin cargo, y el binario es de Windows).
+En hp funcionan `npm install`, `npm run build`, `npm run test -- packs` (con `~/.cargo/bin` en el PATH) y
+`npm run dev -- --port <p> --host 0.0.0.0` (vista previa Vite). No funcionan `npm run tauri dev|build`
+(sin WebKitGTK) ni `medir.ps1`.
 
-## 4. Conflictos detectados en la lectura única (el SDD manda)
+## 4. Conflictos, decisiones y dudas (el SDD manda; lo ambiguo se anota)
 
-| # | Dónde | Conflicto | Resolución que se implementa | Duda para el paso de código |
-|---|---|---|---|---|
-| 1 | Ficha 003 flujo 1 vs. §4 CU-01 y §8.1 | Ficha 003 dice «si no existe [config.json], genera defaults: una instancia del pack de fábrica en el centro»; CU-01 dice «si no hay ninguna instancia guardada, arranca con **una** instancia del pack de fábrica». El CA-003-7 exige que quitar todas deje 0 instancias (bandeja viva). | Defaults solo cuando el archivo **no existe o no tiene `instancias`**: una instancia de fábrica centrada. Si el JSON existe con `instancias: []`, se respeta el vacío (0 mascotas + bandeja). | confirmar en `pruebas` que arrancar con `instancias: []` no re-crea una mascota |
-| 2 | Ficha 002 (cifras D17) vs. tabla §11.4 | Ficha 002 dice «zanahoria: 8 frames, 200 ms/frame = 1,6 s» y a la vez «masticada 1–2 s»; §11.4 dice 200 ms (1,6 s en total) y `cada_min_s: 20 / cada_max_s: 60`. | Manifest de fábrica: `frames: 8`, `duracion_frame_ms: 200`, `cada_min_s: 20`, `cada_max_s: 60`, `veces: 1`. La «masticación 1–2 s» es el tramo en pantalla de 1,6 s (cae dentro). `parpadeo`: 2 frames, `duracion_frame_ms: 120` (ojo cerrado 120 ms), `cada_min_s: 3`, `cada_max_s: 7`. | — |
-| 3 | Ficha 002 flujo 8 vs. §8.1 | Valores de `ritmo` en JSON sin tilde (`lento`, `normal`, `rapido`); etiquetas con tilde. | JSON sin tilde; UI «Lento · Normal · Rápido». | — |
-| 4 | Ficha 001 CA-001-2 vs. §9.1 | Rect = dibujo **con el panel cerrado**; con panel abierto la ventana crece 280 px y vuelve al cerrar. | `ventana.rs`: `redimensionar_para_panel(id, abierto)`; hit-test cubre el panel abierto. | — |
-| 5 | `CLAUDE.md` y ficha 003 vs. `VISTA_PREVIA` de las tareas | El SDD dice «nada de localhost, backend, servidor»; la vista previa de JOZ-PLANE pide `vista: {cmd, ruta}` con un servidor de desarrollo. | La app no tiene servidor: la vista previa **puede** ser Vite (`vite --port {puerto} --host`), pero eso es un servidor de *desarrollo del frontend*, no de la app empaquetada (WebView2 carga `dist/`). El paso `implementar` decide: si declara `vista`, es `npx vite --port {puerto} --host 0.0.0.0` sobre `src/` con datos de prueba en navegador (sin Tauri, sin red real). | **duda anotada**: declarar `vista` en `config.json` cuando el lote 1 tenga frontend servible en Vite; si el lote 1 no usa Vite, no se declara |
-| 6 | Ficha 005 CA-005-11 | «`npm run test -- packs` (o el runner que se fije al implementar)» — el runner no está fijado. | Se fija **Vitest** (o `node --test` + `tsx`) para la validación **en TS** si el módulo `packs` se escribe también en TS para el frontend; y `cargo test` para la validación **en Rust** (fuente de verdad). El paso de código decide uno solo y lo documenta; lo mínimo: la validación pura en Rust con `cargo test` y, si hay copia TS, probarla con `npm run test`. | **duda anotada**: evitar dos implementaciones de la misma validación; preferir Rust (`cargo test`) y exponer el resultado por IPC; en hp `cargo test` no corre → CA-005-11 queda pc-auto |
-| 7 | Ficha 004 CA-004-4 | `packs\` junto al `.exe` en `target\release\packs` — Tauri copia `resources`/`bundle.resources` en el instalador, no necesariamente en `target\release\`. | En `tauri.conf.json` declarar `bundle.resources: ["../packs/**"]` y verificar el path real que produce Tauri 2; si Tauri 2 no deja `target\release\packs\`, un script `postbuild` lo copia junto al `.exe`. | **duda anotada** para el lote 3 (se resuelve en pc) |
-| 8 | Ficha 003 CA-003-17 y `Salir` | El ⋮ no tiene Salir; solo bandeja (§9.2, §16.4). | `panel.ts` sin ninguna entrada global; `bandeja.rs` con exactamente 3 entradas. | — |
-| 9 | `%APPDATA%` | En hp no existe `%APPDATA%`; las rutas de config son de Windows. | Todo el código Rust usa `dirs::config_dir()`/`app_data_dir` de Tauri (en Windows = `%APPDATA%\CompanionPets\`), nunca una ruta literal. | — |
-| 10 | Idiomas/estilo | RNF-IDIOMA solo español; comentarios cortos en español, ≤400 líneas (CLAUDE.md + joz-house-style). | Aplicar en todos los lotes; `tools/medir.ps1` en español también. | — |
+| # | Dónde | Conflicto / duda | Resolución que se implementa |
+|---|---|---|---|
+| 1 | Ficha 003 flujo 1 vs. CA-003-7 | Defaults si no existe config; pero quitar todas deja 0 mascotas | Defaults solo si el archivo no existe o no trae `instancias`; `instancias: []` se respeta (0 mascotas + bandeja) |
+| 2 | Ficha 002 vs. §11.4 | `zanahoria` 8 frames × 200 ms = 1,6 s (cabe en «1–2 s») | Manifest: `zanahoria` 8/200/20/60/`veces:1`; `parpadeo` 2/120/3/7/`veces:1` |
+| 3 | Ficha 002 flujo 8 vs. §8.1 | `ritmo` sin tilde en JSON | JSON `lento`/`normal`/`rapido`; UI «Lento · Normal · Rápido» |
+| 4 | Ficha 001 CA-001-2 vs. §9.1 | Rect = dibujo con panel cerrado | `ventana.rs`: `redimensionar_para_panel(id, abierto)` (+280 px); hit-test cubre el panel |
+| 5 | Vista previa vs. «sin servidor» | `vista` pide servidor de desarrollo | Lote 1 declara `vista` con Vite solo para desarrollo del frontend en navegador (modo demo sin Tauri); el `.exe` sigue cargando `dist/` en WebView2 sin red |
+| 6 | CA-005-11 | Runner de tests no fijado | Decidido: validación pura en crate Rust `src-tauri/crates/packs-core` (sin Tauri, solo `serde`/`serde_json`); `npm run test -- packs` = `node scripts/test-packs.mjs` → `cargo test -p packs-core`. Sin copia TS duplicada |
+| 7 | CA-004-4 | `packs\` junto al `.exe` en `target\release` | `tauri.conf.json` `bundle.resources: ["../packs/**"]` + script `postbuild`/build.rs que copie a `target\release\packs` si Tauri 2 no lo deja; se verifica en pc |
+| 8 | CA-003-17 | `Salir` solo en bandeja | `panel.ts` sin nada global; `bandeja.rs` con exactamente 3 entradas |
+| 9 | `%APPDATA%` | No existe en hp | Rust usa `app_data_dir()`/`dirs`; nunca ruta literal |
+| 10 | Idioma/estructura | RNF-IDIOMA, ~400 líneas | Español; ≤400 líneas por `.ts`/`.rs`; comentarios cortos de porqué |
+| 11 | Plan 021 vs. entorno | Las tareas 022–026 traen `node: hp` y el plan se llama «en pc»; pc no tiene cargo ni la carpeta del proyecto | Se implementa y valida lo hp-auto en hp (build, tests, estáticos, vista Vite); Tauri/medir.ps1 quedan etiquetados pc-only y pendientes de ejecutar en pc (`pruebas`/`cierre` lo reportan como brecha, no como verde) |
+| 12 | `.joz-plane/config.json` | No existe todavía | Lote 1 lo crea con `"vista": {"cmd": "npm run dev -- --port {puerto} --host 0.0.0.0", "ruta": "/"}` cuando el frontend sirva la primera pantalla |
+| 13 | `cargo` en hp | No está en el PATH, pero `~/.cargo/bin/cargo` (1.100.0) existe | `scripts/test-packs.mjs` lo busca en PATH y en `~/.cargo/bin`; en hp se puede anteponer `PATH="$HOME/.cargo/bin:$PATH"` |
+| 14 | Ficha 002 CA-002-4 | Factor de `ritmo` no fijado en el SDD | Decidido: `lento: 2`, `normal: 1`, `rapido: 0.5` (escala solo intervalos, no la duración por frame) |
+| 15 | Ficha 003 CA-003-9 | Avisos sin romper las 3 entradas | Avisos fuera del menú contado (tooltip/notificación o submenú dentro de «Añadir mascota») |
+| 16 | `set_nombre` | No está en la tabla §9.4 pero Q-10 lo pide | Se añade comando `set_nombre(id, nombre\|null)` con la misma forma de entrada/salida |
+| 17 | Brief visual | No existe `.joz-plane/contexto/diseno/brief.md` y la regla exige brief antes de la UI | Lote 1 lo escribe (tokens, escala, tipografía `--sans`/`--mono`, estados) antes de `src/estilos.css`; la app no copia la escala de JOZ-PLANE |
+| 18 | Ficha 004 PT-21 | Texto exacto de SmartScreen no se conoce hasta pc | README documenta el aviso esperado («Más información ▸ Ejecutar de todas formas»); `pruebas` en pc anota el literal |
 
 ## 5. Handoff
 
-- **Hecho:** lectura única de `.joz-plane/contexto` completo; índice de ejecución (este archivo); 3 lotes en
-  `planes/lotes/`.
+- **Hecho:** lectura única de `.joz-plane/contexto`; índice reescrito para plan 021; 3 lotes alineados con
+  el entorno real (hp sin Tauri, pc sin Rust/proyecto) y con puertas de salida separadas hp-auto / pc-only.
 - **Archivos tocados:** `.joz-plane/contexto/planes/000-indice-ejecucion.md`,
   `.joz-plane/contexto/planes/lotes/001-esqueleto.md`, `002-nucleo-packs-ventana.md`,
   `003-interfaz-empaquetado.md`.
-- **Falta:** paso `implementar` (código por lotes, en orden 1→2→3; verificación real en pc),
-  `pruebas` (correr CA/PT en pc; hp-auto lo que aplique), `cierre` (trazabilidad + README).
-- **Dudas abiertas (no bloquean):** #5 vista previa Vite, #6 runner de tests de packs, #7 copia de `packs\`
-  junto al `.exe`.
+- **Falta:** tareas 022→024 (código por lotes, en hp; la vista Vite debe quedar viva tras el lote 1),
+  025 (pruebas: hp-auto sí; pc-only queda como deuda si pc sigue sin cargo/proyecto), 026 (cierre y README).
+- **Dudas abiertas (no bloquean):** #7 copia de `packs\` a `target\release` (se resuelve en pc con el build);
+  #11 ejecución real en pc (sin cargo hoy); #18 literal de SmartScreen.

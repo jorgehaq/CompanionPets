@@ -1,51 +1,53 @@
 # Lote 001 — Esqueleto que arranca (walking skeleton)
 
-> Orden: **1 de 3**. Cubre el mínimo que ya se puede VER funcionando de punta a punta:
-> proyecto Tauri 2 que compila y arranca en pc, ventana transparente sin decoración con **un** pack de
-> fábrica (`bugs-bunny`) pintando su `base.png`, `config.json` mínimo con una instancia, bandeja con el
-> icono y las tres entradas, y la herramienta única `tools\medir.ps1` con sus primeros `-Que`.
-> Sin esto los lotes 2 y 3 no tienen dónde colgarse.
+> Orden: **1 de 3**. Camino mínimo que ya se puede VER funcionando de punta a punta en **hp** (y que en
+> **pc** compila con Tauri cuando pc tenga Rust): el proyecto levanta con Vite, muestra la primera pantalla
+> real (el sprite base de Bugs Bunny en una ventana transparente con el panel ⋮ visible y el tema oscuro),
+> responde a los comandos y deja los contratos escritos para los lotes 2 y 3.
+> Base de este lote: `.joz-plane/contexto/planes/000-indice-ejecucion.md` (§0 entorno, §4 decisiones).
 
 ## Qué fichas cubre (parcialmente; el resto en lotes 2 y 3)
 
 | Ficha | Parte que entra aquí |
 |---|---|
-| **001** | Ventana transparente, sin bordes ni sombra, siempre encima, `skipTaskbar`, tamaño del sprite por `tamano_cm`/`proporcion_alto` (rect = dibujo), posición x/y/monitor; instancia única; salida limpia. |
-| **003** | Esqueleto de `config.json` con `schema_version: 1`, lectura al arrancar (defaults si no existe), escritura atómica `.tmp`+rename; tema oscuro de tokens (`--fondo #121212`, `--texto #E8E8E8`…). |
-| **004** | `package.json`, `src-tauri/tauri.conf.json` con nombre `CompanionPets`, `main.rs`; `README.md` semilla; `tools/medir.ps1` con `-Que pixel`, `rect`, `posiciones`, `ram`, `red`, `foco`, `zorder`, `alpha`, `alto`, `contraste`, `instancias` (esqueleto de cada uno). |
-| **005** | Solo la carpeta `packs/bugs-bunny/` con un `manifest.json` mínimo válido y `sprites/base.png` (los otros sprites y la validación completa van al lote 2). |
+| **001** | Ventana transparente sin decoración ni sombra, `alwaysOnTop`/`skipTaskbar`, tamaño por `tamano_cm`/`proporcion_alto`, rect = dibujo, instancia única, salida limpia. En hp se ve en modo demo (navegador, sin Tauri). |
+| **003** | `config.json` con `schema_version: 1`, `instancias[]` + `instancias_huerfanas`, lectura al arrancar (defaults si no existe), escritura atómica `.tmp`+rename; tokens del tema oscuro (`--fondo #121212`, `--texto #E8E8E8`, `--acento #F5C542`, `--borde-control #6E6E6E`, `--error #FF6B6B`, `--borde #3A3A3A`, `--texto-tenue #A8A8A8`). |
+| **004** | `package.json`, `src-tauri/tauri.conf.json` con `productName: "CompanionPets"` y `bundle.resources: ["../packs/**"]`, `Cargo.toml`, `build.rs`, `capabilities/default.json`, `README.md` semilla, `tools/medir.ps1` con todas las ramas declaradas (esqueleto; las reales en lote 2/3). |
+| **005** | Carpeta `packs/bugs-bunny/` con `manifest.json` **completo** (cifras D17) y `sprites/base.png` 260×480 con alfa; `scripts/generar-sprites.mjs` genera el PNG de la pose base (el resto de sprites y el validador completo van al lote 2). |
 
-## Archivos que crea (rutas reales; raíz en pc `C:\Users\jorge\Documents\PJ\companion-pets\`)
+## Archivos que crea (rutas reales; raíz en pc `C:\Users\jorge\Documents\PJ\companion-pets\`, raíz en hp esta carpeta)
 
 Frontend:
 - `package.json` — `name: companion-pets`, `productName: CompanionPets`, scripts `dev`, `build`, `test`, `tauri`.
-- `index.html` — entrada Vite de la ventana de instancia.
-- `vite.config.ts` — `base: './'`, sin devServer fijo (puerto por `PORT`/`{puerto}` si `vista` se declara).
-- `tsconfig.json`, `src/main.ts` — arranque del frontend de instancia.
-- `src/estilos.css` — `html, body { background: transparent; }` y tokens oscuros base (`--fondo`, `--texto`, `--acento`, `--error`, `--borde-control`, `--borde`, `--texto-tenue`).
-- `src/tipos.ts` — ver «Contratos» abajo.
+- `index.html` — entrada Vite de la ventana de instancia (incluye panel ⋮ y tema).
+- `vite.config.ts` — `base: './'`, sin puerto fijo (toma `PORT`/`--port {puerto}`).
+- `tsconfig.json` — TypeScript estricto (`strict: true`, sin `any` en frontera).
+- `src/main.ts` — arranque del frontend: detecta modo Tauri (`window.__TAURI_INTERNALS__`) o modo demo (navegador, datos desde `packs/bugs-bunny/manifest.json`) y pinta la primera pantalla.
+- `src/tipos.ts` — contratos TS (ver abajo).
+- `src/estilos.css` — `html, body { background: transparent }`, enlaza `tema.css`, sprite (recorte de un frame) y opacidad solo sobre el sprite.
+- `src/tema.css` — tokens RNF-TEMA y foco (`outline` 2 px `--acento`), `color-scheme: dark`.
+- `.joz-plane/contexto/diseno/brief.md` — **nuevo**: dirección visual (paleta medida, escala tipográfica, densidad, estados) redactado antes del CSS (decisión #17 del índice).
+- `src/demo.ts` — **nuevo** (solo modo navegador): instancia + manifest falsos para que Vite muestre la pantalla sin Tauri; no se usa en el `.exe`.
 
 Cascarón Rust:
-- `src-tauri/Cargo.toml` — `name = "companion-pets"`, bin `CompanionPets`, dependencias `tauri = "2"`, `serde`, `serde_json`, `uuid`, `image`, `serde_with` (si hace falta), `tauri-plugin-single-instance` (o instancia única manual con `Mutex`/named mutex).
+- `src-tauri/Cargo.toml` — `name = "companion-pets"`, bin `CompanionPets`, `tauri = "2"` (feature `tray-icon`), `serde`, `serde_json`, `uuid` (v4), `image`, `tauri-plugin-single-instance`, `dirs`; `[workspace] members = ["crates/packs-core"]`.
+- `src-tauri/crates/packs-core/Cargo.toml` + `src/lib.rs` — **nuevo**: crate puro (solo `serde`/`serde_json`) para la validación del manifest (lote 1: solo la estructura `Manifest`/`Accion` y `validar_minimo`; el contrato completo va al lote 2). `npm run test -- packs` lo compila sin Tauri.
 - `src-tauri/build.rs` — `tauri_build::build()`.
-- `src-tauri/tauri.conf.json` — `productName: "CompanionPets"`, `identifier: "com.companionpets.app"`, `app.windows` con `transparent: true`, `decorations: false`, `shadow: false`, `skipTaskbar: true`, `alwaysOnTop: true`, `visible: false` inicial; `bundle.active: true`, `bundle.resources: ["../packs/**"]`; `bundle.targets: ["msi", "nsis"]`.
-- `src-tauri/capabilities/default.json` — permisos `core:default`, `core:window:default` (startDragging, setAlwaysOnTop, setPosition, setSize, setIgnoreCursorEvents…).
-- `src-tauri/src/main.rs` — `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]`, init de Tauri, setup (carga config, crea ventanas guardadas, bandeja).
-- `src-tauri/src/config.rs` — `leer()`/`escribir()` atómica y agrupada (estructura completa del modelo en lote 3, aquí solo el esqueleto funcional).
-- `src-tauri/src/ventana.rs` — `crear_ventana(instancia, pack)`, `aplicar_rect`, `set_always_on_top`.
-- `src-tauri/src/comandos.rs` — `get_estado` (versión mínima) y `salir`.
-- `src-tauri/src/bandeja.rs` — icono + menú con «Añadir mascota», «Arrancar con Windows», «Salir» (manejadores mínimos; «Añadir» y «Arrancar» se completan en el lote 3).
+- `src-tauri/tauri.conf.json` — `productName: "CompanionPets"`, `identifier: "com.companionpets.app"`, `app.windows` `transparent: true`, `decorations: false`, `shadow: false`, `skipTaskbar: true`, `alwaysOnTop: true`, `visible: false` inicial; `bundle.active: true`, `bundle.targets: ["msi","nsis"]`, `bundle.resources: ["../packs/**"]`.
+- `src-tauri/capabilities/default.json` — `core:default`, `core:window:default` (startDragging, setAlwaysOnTop, setPosition, setSize, setIgnoreCursorEvents…).
+- `src-tauri/src/main.rs` — `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]`, arranque: cargar `config`, descubrir packs (mínimo), crear ventanas, bandeja; registra `tauri-plugin-single-instance`.
+- `src-tauri/src/config.rs` — modelo + defaults + lectura/escritura atómica (`.tmp` + rename) + agrupada ≈300 ms (validación completa en lote 2).
+- `src-tauri/src/ventana.rs` — `crear_ventana`, `aplicar_rect`, `set_always_on_top` (mínimo).
+- `src-tauri/src/comandos.rs` — `get_estado` y `salir` (firmas de §9.4).
+- `src-tauri/src/bandeja.rs` — icono + menú con «Añadir mascota», «Arrancar con Windows», «Salir» (3 entradas exactas; manejadores mínimos, se completan en lote 3).
 
-Packs:
-- `packs/bugs-bunny/manifest.json` — contrato completo de §11.2 con las cifras de D17 (base/parpadeo/zanahoria/personalidad) y `tamano_nativo_px: {alto:480, base:260}` (el PNG base deberá tener esa proporción).
-- `packs/bugs-bunny/sprites/base.png` — PNG con alfa, 260×480 (o múltiplo coherente), fondo transparente real.
-- `packs/bugs-bunny/sprites/parpadeo.png` — 520×480 (2 frames).
-- `packs/bugs-bunny/sprites/zanahoria.png` — 2080×480 (8 frames).
-
-Herramientas y documentación:
-- `tools/medir.ps1` — esqueleto con `-Que` por parámetro (`ValidateSet`) y ramas `pixel`, `rect`, `posiciones`, `ram`, `red`, `foco`, `zorder`, `alpha`, `alto`, `contraste`, `instancias`, `eventos`, `respiracion`, `sprites`, `validar-packs`, `packs`, `descartes`, `catalogo`, `panel`, `bandeja`, `clic-fondo`, `clic-cuerpo`, `arrastre`, `clic-vs-arrastre`. En este lote solo `pixel`, `rect`, `posiciones`, `ram`, `instancias` imprimen algo real; el resto imprime «sin implementar en lote 1» y se completa en lote 3.
-- `README.md` — cómo instalar/arrancar en pc (se amplía en lote 3 con SmartScreen/desinstalación).
-- `.joz-plane/config.json` — **solo si** el frontend es servible con Vite en hp: `"vista": {"cmd": "npx vite --port {puerto} --host 0.0.0.0", "ruta": "/"}` (ver duda #5 del índice). Si no se declara, anotar por qué.
+Packs y herramientas:
+- `packs/bugs-bunny/manifest.json` — contrato §11.2 con D17: `base` (loop, es_base, 1 frame, 0 ms), `parpadeo` (puntual, 2×120 ms, 3–7 s, veces 1), `zanahoria` (puntual, 8×200 ms, 20–60 s, veces 1), `personalidad.pose_base: "base"`, `respiracion {activa:true, amplitud_px:2, periodo_s:4}`, `tamano_nativo_px {alto:480, base:260}`, `pivote {x:0.5,y:1.0}`.
+- `packs/bugs-bunny/sprites/base.png` — 260×480, RGBA con fondo transparente real (alfa 0 en esquinas).
+- `scripts/generar-sprites.mjs` — script Node (sin dependencias) que escribe los PNG de base (y en lote 2 parpadeo/zanahoria) para que los sprites sean reproducibles desde el repo.
+- `tools/medir.ps1` — esqueleto: `param([ValidateSet(...)] [string]$Que, …)` con todas las ramas (`pixel`, `rect`, `posiciones`, `ram`, `red`, `foco`, `zorder`, `alpha`, `alto`, `contraste`, `instancias`, `eventos`, `respiracion`, `sprites`, `validar-packs`, `packs`, `descartes`, `catalogo`, `panel`, `bandeja`, `clic-fondo`, `clic-cuerpo`, `arrastre`, `clic-vs-arrastre`, `cpu`, `validar-packs`); en este lote solo `instancias` imprime algo real; el resto responde «sin implementar en lote 1» y se completa en lote 3.
+- `README.md` — semilla: requisitos, comandos, rutas (se amplía en lote 3 con SmartScreen/desinstalación/packs).
+- `.joz-plane/config.json` — `{"vista": {"cmd": "npm run dev -- --port {puerto} --host 0.0.0.0", "ruta": "/"}}` (la vista previa Vite en hp; decisión #5).
 
 ## Contratos, tipos y esquemas que deja escritos para los siguientes lotes
 
@@ -89,44 +91,52 @@ export interface PackCatalogo { id: string; nombre: string; miniatura: string; r
 export interface PackDescartado { carpeta: string; codigo: string; motivo: string; }
 ```
 
-### IPC (§9.4) — firmas que el frontend consumirá
-`get_estado`, `listar_packs`, `crear_instancia`, `quitar_instancia`, `set_personaje`, `set_tamano_cm`,
-`set_ritmo`, `set_opacidad`, `set_siempre_encima`, `set_posicion`, `set_arranque`, `abrir_panel`,
-`cerrar_panel`, `salir`. En este lote existen `get_estado` y `salir`; el resto se añade en lotes 2–3
-**sin cambiar nombres ni forma** de entradas/salidas.
+### IPC (§9.4) — firmas que el frontend consumirá (sin cambiar nombres en lotes 2–3)
+`get_estado`, `listar_packs`, `crear_instancia`, `quitar_instancia`, `set_nombre`, `set_personaje`,
+`set_tamano_cm`, `set_ritmo`, `set_opacidad`, `set_siempre_encima`, `set_posicion`, `set_arranque`,
+`abrir_panel`, `cerrar_panel`, `salir`. En este lote existen `get_estado` y `salir`; el resto se añade en
+lotes 2–3.
 
 ### Estado que la página espera del cascarón
-La ventana de instancia recibe por `get_estado` (o query/`eval` inicial) `{ instancia, manifest }` para
-pintar el sprite base. El lote 2 sustituye el empalme por el motor de acciones.
+`get_estado` devuelve `{ config, packs_validos, packs_descartados, avisos }`. En modo demo, `src/demo.ts`
+fabrica el mismo objeto desde `packs/bugs-bunny/manifest.json`.
 
 ### `config.json` (lote 1 mínimo)
-Ruta real en Windows: `%APPDATA%\CompanionPets\config.json`; en Rust vía `app_data_dir()`/`dirs`.
-Escritura: `config.json.tmp` + `fs::rename`. Agrupado ≈ 300 ms con un hilo/timer.
+Ruta en Windows: `%APPDATA%\CompanionPets\config.json` (vía `app_data_dir()`/`dirs`); en hp el modo demo no
+escribe disco. Escritura: `config.json.tmp` + `fs::rename`, agrupada ≈300 ms.
+
+### `packs-core` (Rust puro)
+`pub fn validar_minimo(json: &serde_json::Value) -> Result<Manifest, (String, String)>` (código `PK-xx`,
+motivo). El lote 2 amplía a `validar_manifest(json, dir)` con `PK-01…PK-10`.
 
 ## Puerta de salida (terminado cuando)
 
-1. Compila y arranca en pc: `npm install && npm run tauri dev` (o `npm run tauri build` → `.exe`).
-2. Humo de arranque: aparece una ventana transparente con el sprite base de Bugs, sin marco, siempre encima;
-   la bandeja tiene icono; `Get-Content "$env:APPDATA\CompanionPets\config.json"` muestra `schema_version: 1`
-   y una instancia `bugs-bunny`, `tamano_cm: 10`, `proporcion_alto: 0.35`.
-3. `powershell -File .\tools\medir.ps1 -Que rect -Instancia <id>` imprime alto ≈ 378 px en 1080 útiles (±2)
-   y ancho = alto × 260/480.
-4. `powershell -File .\tools\medir.ps1 -Que pixel -Ventana CompanionPets -Punto 8,8` imprime `IGUAL`.
-5. `Get-Process -Name CompanionPets` tras «Salir» no devuelve líneas.
-6. En hp (si aplica): `npm run build` (tsc + vite) sin errores; lógica pura en `npm run test` si se fijó runner.
+1. **hp-auto:** `npm install` y `npm run build` (tsc + vite) sin errores; `node -e` sobre
+   `packs/bugs-bunny/manifest.json` imprime `D17 OK`; `node scripts/generar-sprites.mjs` produce
+   `packs/bugs-bunny/sprites/base.png` de 260×480 con esquina alfa 0 (comprobado con `file`/script);
+   `npm run test -- packs` compila `packs-core` (`PATH="$HOME/.cargo/bin:$PATH"`) o queda anotado si el
+   registro de crates no responde.
+2. **Vista viva (hp):** `npm run dev -- --port <p> --host 0.0.0.0` sirve `/` con la primera pantalla real
+   (sprite de Bugs, panel ⋮ visible, tema oscuro) y `.joz-plane/config.json` declara `vista`.
+3. **hp-static:** `wc -l` de cada `.ts`/`.rs` ≤ 400; `grep -n "CompanionPets" src-tauri/tauri.conf.json
+   package.json` con coincidencias y sin `BugsBunnyPet`.
+4. **pc-only (sin verificar en hp; se registra «pendiente en pc»):** `npm run tauri dev` compila y arranca;
+   `Get-Content "$env:APPDATA\CompanionPets\config.json"` muestra `schema_version: 1` y una instancia
+   `bugs-bunny` a 10 cm / 0.35; `-Que rect` da 378±2 px; `-Que pixel … 8,8` da `IGUAL`; tras «Salir»,
+   `Get-Process -Name CompanionPets` vacío.
 
-> En hp no hay cargo: los puntos 1–5 son **pc-only** y se registran «sin verificar en hp».
+> En hp no hay WebKitGTK/WebView2 ni PowerShell: los puntos 4 son **pc-only** y se declaran sin verificar.
 
 ## Dudas del lote (no bloquean)
 
-- R-01 (transparencia negra/borde fantasma): comprobar con `-Que pixel` en pc el primer día; si falla, plan B
-  (recorte por región/color clave) antes de seguir al lote 2.
-- Copia de `packs\` junto al `.exe` (`target\release\packs`): verificar el comportamiento real de Tauri 2; si no
-  la deja, script `postbuild`.
-- Vista previa (`config.json` → `vista`): decidir si se declara con Vite.
+- R-01 (transparencia negra/borde fantasma): comprobar con `-Que pixel` en pc el primer día; plan B
+  (recorte por región) antes de seguir al lote 2.
+- `cargo` en hp no está en el PATH: `scripts/test-packs.mjs` antepone `~/.cargo/bin` si existe.
+- La vista previa Vite es modo demo del frontend, no un servidor de la app (decisión #5 del índice).
 
-## Handoff (se rellena al cerrar el lote)
+## Estado
 
 - Hecho:
 - Archivos tocados:
+- Contratos expuestos:
 - Falta:
