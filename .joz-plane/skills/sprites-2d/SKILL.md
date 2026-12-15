@@ -1,6 +1,6 @@
 ---
 name: sprites-2d
-description: Validar y crear un pack de personaje (packs/<slug>/manifest.json + sprites PNG con alfa). Léela antes de tocar packs, manifest.json, sprites o animación.
+description: Al tocar packs, manifest.json, sprites o animación de CompanionPets.
 ---
 
 # Sprites 2D y packs

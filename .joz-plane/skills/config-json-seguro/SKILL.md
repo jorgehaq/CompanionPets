@@ -1,6 +1,6 @@
 ---
 name: config-json-seguro
-description: Leer, validar, migrar y escribir %APPDATA%\CompanionPets\config.json de forma atómica sin perder campos desconocidos. Léela antes de tocar config, persistencia, validación del JSON o los paneles.
+description: Al tocar config, persistencia, validación del JSON o los paneles de CompanionPets.
 ---
 
 # config.json seguro

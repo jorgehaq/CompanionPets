@@ -1,6 +1,6 @@
 ---
 name: tauri-escritorio
-description: Cascarón Tauri en Windows 11 — ventana transparente por instancia, always-on-top, click-through, arrastre y comandos Rust de disco. Léela antes de tocar ventana, tauri.conf.json o los comandos Rust.
+description: Al tocar ventana, transparencia, hit-test, arrastre, tauri.conf.json o comandos Rust de CompanionPets.
 ---
 
 # Cascarón Tauri (Windows 11)

@@ -1,6 +1,6 @@
 ---
 name: probador-windows
-description: Cómo se prueba CompanionPets en el nodo pc — tools\medir.ps1, RAM por proceso, hit-test, arranque con Windows y criterios CA/PT. Léela antes de correr o escribir pruebas.
+description: Al correr o escribir pruebas de CompanionPets en el nodo pc (medir.ps1, RAM, hit-test, arranque con Windows).
 ---
 
 # Probador en Windows (nodo pc)

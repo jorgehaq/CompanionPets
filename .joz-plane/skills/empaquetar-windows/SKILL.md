@@ -1,6 +1,6 @@
 ---
 name: empaquetar-windows
-description: Compilar y empaquetar CompanionPets en pc (Tauri build, .exe, msi/nsis, packs junto al ejecutable). Léela antes de construir, empaquetar, instalar o tocar requisitos de pc.
+description: Al construir, empaquetar, instalar o tocar los requisitos de pc de CompanionPets.
 ---
 
 # Empaquetar en Windows (pc)
