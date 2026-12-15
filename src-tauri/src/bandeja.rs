@@ -28,15 +28,23 @@ pub fn instalar(app: &AppHandle) -> tauri::Result<()> {
         .tooltip("CompanionPets")
         .menu(&menu)
         .show_menu_on_left_click(true)
-        .on_menu_event(|app, evento| match evento.id().as_ref() {
-            "salir" => {
+        .on_menu_event(|app, evento| {
+            let id = evento.id().as_ref();
+            if id == "salir" {
                 if let Some(estado) = app.try_state::<crate::comandos::EstadoApp>() {
+                    estado.marcar_salida();
                     let _ = estado.almacen.vaciar();
                 }
                 ventana::cerrar_todas(app);
+            } else if let Some(personaje) = id.strip_prefix("pack:") {
+                // «Añadir mascota» ▸ pack elegido: crea una instancia por el mismo camino que el IPC.
+                if let Some(estado) = app.try_state::<crate::comandos::EstadoApp>() {
+                    if let Err(motivo) = crate::comandos::alta_desde_bandeja(app, &estado, personaje) {
+                        estado.avisar(motivo);
+                    }
+                }
             }
-            // Los lotes 2–3 conectan la creación de instancia y el arranque con Windows.
-            _ => {}
+            // «Arrancar con Windows» y el submenú de packs se conectan en el lote 3.
         })
         .build(app)?;
     Ok(())

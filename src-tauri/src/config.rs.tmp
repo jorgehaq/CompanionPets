@@ -1,0 +1,286 @@
+//! `config.json` de `%APPDATA%\CompanionPets\` (§8.1, ficha 003 parte Rust).
+//! Validación fila a fila, huérfanas, respaldo `.bak-<ts>`, migración y escritura atómica agrupada.
+
+use crate::config_validacion::{pack_conocido, validar_config};
+use serde::ser::SerializeStruct;
+use serde::{Serialize, Serializer};
+use serde_json::{Map, Value};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+pub const SCHEMA_VERSION: u32 = 1;
+pub const MAX_INSTANCIAS: usize = 10;
+const AGRUPAR: Duration = Duration::from_millis(300);
+/// Alto útil de referencia cuando la validación no conoce monitores (1080 px, §8.4).
+pub const ALTO_UTIL_REF: u32 = 1080;
+const PACK_FABRICA: &str = "bugs-bunny";
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Instancia {
+    pub id: String,
+    pub nombre: Option<String>,
+    pub personaje: String,
+    pub x: i32,
+    pub y: i32,
+    pub monitor: String,
+    pub tamano_cm: f64,
+    pub proporcion_alto: f64,
+    pub ritmo: String,
+    pub opacidad: f64,
+    pub siempre_encima: bool,
+    /// Campos que esta versión no conoce: se conservan al reescribir (Q-05, PT-29).
+    pub desconocidos: Value,
+}
+
+impl Instancia {
+    fn desde_json(v: &Value, id_nuevo: String) -> Instancia {
+        let obj = v.as_object();
+        let get = |k: &str| obj.and_then(|o| o.get(k));
+        let mut desconocidos = Map::new();
+        if let Some(o) = obj {
+            for (k, val) in o {
+                if !CONOCIDAS_INSTANCIA.contains(&k.as_str()) {
+                    desconocidos.insert(k.clone(), val.clone());
+                }
+            }
+        }
+        Instancia {
+            id: id_nuevo,
+            nombre: None,
+            personaje: get("personaje").and_then(Value::as_str).unwrap_or(PACK_FABRICA).to_string(),
+            x: get("x").and_then(Value::as_i64).unwrap_or(0) as i32,
+            y: get("y").and_then(Value::as_i64).unwrap_or(0) as i32,
+            monitor: get("monitor").and_then(Value::as_str).unwrap_or("").to_string(),
+            tamano_cm: 10.0,
+            proporcion_alto: 0.35,
+            ritmo: "normal".into(),
+            opacidad: 1.0,
+            siempre_encima: true,
+            desconocidos: Value::Object(desconocidos),
+        }
+    }
+}
+
+const CONOCIDAS_INSTANCIA: [&str; 11] = [
+    "id", "nombre", "personaje", "x", "y", "monitor", "tamano_cm", "proporcion_alto", "ritmo", "opacidad",
+    "siempre_encima",
+];
+
+impl Serialize for Instancia {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut st = serializer.serialize_struct("Instancia", 11)?;
+        st.serialize_field("id", &self.id)?;
+        st.serialize_field("nombre", &self.nombre)?;
+        st.serialize_field("personaje", &self.personaje)?;
+        st.serialize_field("x", &self.x)?;
+        st.serialize_field("y", &self.y)?;
+        st.serialize_field("monitor", &self.monitor)?;
+        st.serialize_field("tamano_cm", &self.tamano_cm)?;
+        st.serialize_field("proporcion_alto", &self.proporcion_alto)?;
+        st.serialize_field("ritmo", &self.ritmo)?;
+        st.serialize_field("opacidad", &self.opacidad)?;
+        st.serialize_field("siempre_encima", &self.siempre_encima)?;
+        if let Value::Object(extra) = &self.desconocidos {
+            for (k, v) in extra {
+                if !CONOCIDAS_INSTANCIA.contains(&k.as_str()) {
+                    st.serialize_field(k, v)?;
+                }
+            }
+        }
+        st.end()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Config {
+    pub schema_version: u32,
+    pub arranque_con_windows: bool,
+    pub instancias: Vec<Instancia>,
+    pub instancias_huerfanas: Vec<Instancia>,
+    /// Campos desconocidos en la raíz (Q-05).
+    pub desconocidos: Value,
+    /// `schema_version` mayor que el soportado: se usa en memoria sin sobrescribir el archivo.
+    pub no_sobrescribir: bool,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            schema_version: SCHEMA_VERSION,
+            arranque_con_windows: false,
+            instancias: vec![],
+            instancias_huerfanas: vec![],
+            desconocidos: Value::Object(Map::new()),
+            no_sobrescribir: false,
+        }
+    }
+}
+
+impl Serialize for Config {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut st = serializer.serialize_struct("Config", 4)?;
+        st.serialize_field("schema_version", &self.schema_version)?;
+        st.serialize_field("arranque_con_windows", &self.arranque_con_windows)?;
+        st.serialize_field("instancias", &self.instancias)?;
+        st.serialize_field("instancias_huerfanas", &self.instancias_huerfanas)?;
+        if let Value::Object(extra) = &self.desconocidos {
+            for (k, v) in extra {
+                if !CONOCIDAS_RAIZ.contains(&k.as_str()) {
+                    st.serialize_field(k, v)?;
+                }
+            }
+        }
+        st.end()
+    }
+}
+
+const CONOCIDAS_RAIZ: [&str; 4] = ["schema_version", "arranque_con_windows", "instancias", "instancias_huerfanas"];
+
+/// Instancia del pack de fábrica a 10 cm / proporción 0,35 (§8.4), en el centro indicado.
+pub fn instancia_por_defecto(centro_x: i32, centro_y: i32, monitor: &str, alto_util: u32) -> Instancia {
+    Instancia {
+        id: uuid::Uuid::new_v4().to_string(),
+        nombre: None,
+        personaje: PACK_FABRICA.into(),
+        x: centro_x,
+        y: centro_y,
+        monitor: monitor.to_string(),
+        tamano_cm: 10.0,
+        proporcion_alto: proporcion_desde_cm(10.0, alto_util),
+        ritmo: "normal".into(),
+        opacidad: 1.0,
+        siempre_encima: true,
+        desconocidos: Value::Object(Map::new()),
+    }
+}
+
+pub fn ruta_config() -> Option<PathBuf> {
+    dirs::data_dir().map(|d| d.join("CompanionPets").join("config.json"))
+}
+
+fn marca_tiempo() -> String {
+    let secs = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    format!("{secs}")
+}
+
+/// Renombra el archivo a `config.json.bak-<timestamp>` sin perderlo.
+pub fn respaldar(ruta: &Path) -> Option<PathBuf> {
+    let dir = ruta.parent()?;
+    let nombre = ruta.file_name()?.to_string_lossy().to_string();
+    let destino = dir.join(format!("{nombre}.bak-{}", marca_tiempo()));
+    fs::rename(ruta, &destino).ok().map(|_| destino)
+}
+
+/// Lee el config: respaldo si está corrupto, migración si falta `schema_version`, validación §8.1.
+pub fn cargar(ruta: &Path, packs_validos: &[String]) -> (Config, Vec<String>) {
+    let mut avisos: Vec<String> = Vec::new();
+    if !ruta.exists() {
+        return (Config::default(), avisos);
+    }
+    let texto = match fs::read_to_string(ruta) {
+        Ok(t) => t,
+        Err(_) => {
+            avisos.push(format!("no se pudo leer {}; se usan los valores por defecto", ruta.display()));
+            return (Config::default(), avisos);
+        }
+    };
+    let json: Value = match serde_json::from_str(&texto) {
+        Ok(v) => v,
+        Err(_) => {
+            respaldar(ruta);
+            avisos.push("config.json ilegible: se respaldó como .bak-<timestamp> y se usan valores por defecto".into());
+            return (Config::default(), avisos);
+        }
+    };
+
+    // Migración con respaldo si faltan `schema_version` o `instancias` (R-13).
+    let falta_version = json.get("schema_version").and_then(Value::as_i64).is_none();
+    let falta_instancias = json.get("instancias").and_then(Value::as_array).is_none();
+    if falta_version || falta_instancias {
+        respaldar(ruta);
+        avisos.push("config.json migrado: se respaldó el original como .bak-<timestamp>".into());
+    }
+
+    let (cfg, mut a) = validar_config(&json, packs_validos);
+    avisos.append(&mut a);
+    (cfg, avisos)
+}
+
+/// Escritura atómica: `config.json.tmp` + `fs::rename` sobre el definitivo (§8.1).
+pub fn escribir(ruta: &Path, cfg: &Config) -> Result<(), String> {
+    if cfg.no_sobrescribir {
+        return Ok(());
+    }
+    if let Some(dir) = ruta.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let tmp = ruta.with_extension("json.tmp");
+    let texto = serde_json::to_string_pretty(cfg).map_err(|e| e.to_string())?;
+    fs::write(&tmp, texto).map_err(|e| format!("no se pudo escribir {}: {e}", tmp.display()))?;
+    fs::rename(&tmp, ruta).map_err(|e| format!("no se pudo renombrar {}: {e}", tmp.display()))
+}
+
+/// Estado en memoria + escritura agrupada ≈300 ms. El cascarón es la única fuente de verdad.
+pub struct Almacen {
+    cfg: Mutex<Config>,
+    ruta: Option<PathBuf>,
+    ultima: Mutex<Option<Instant>>,
+    aviso_escritura: Mutex<bool>,
+}
+
+impl Almacen {
+    pub fn nuevo(cfg: Config, ruta: Option<PathBuf>) -> Self {
+        Almacen { cfg: Mutex::new(cfg), ruta, ultima: Mutex::new(None), aviso_escritura: Mutex::new(false) }
+    }
+
+    pub fn ruta(&self) -> Option<&PathBuf> {
+        self.ruta.as_ref()
+    }
+
+    pub fn config(&self) -> Config {
+        self.cfg.lock().map(|c| c.clone()).unwrap_or_default()
+    }
+
+    /// Modifica el config en memoria bajo el candado y devuelve lo que el closure decida.
+    pub fn modificar<T>(&self, f: impl FnOnce(&mut Config) -> T) -> T {
+        let mut cfg = self.cfg.lock().unwrap_or_else(|e| e.into_inner());
+        f(&mut cfg)
+    }
+
+    /// Marca un cambio y escribe agrupado: si hace ≥300 ms de la última escritura, escribe ya.
+    pub fn marcar(&self) -> Result<(), String> {
+        let ahora = Instant::now();
+        let mut ultima = self.ultima.lock().map_err(|e| e.to_string())?;
+        let toca = match *ultima {
+            None => true,
+            Some(t) => ahora.duration_since(t) >= AGRUPAR,
+        };
+        if toca {
+            *ultima = Some(ahora);
+            drop(ultima);
+            self.vaciar()
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Fuerza la escritura del estado vigente (al soltar, al cambiar un valor o al salir).
+    /// Un fallo se avisa una vez por sesión sin tumbar la app (§8.1).
+    pub fn vaciar(&self) -> Result<(), String> {
+        let Some(ruta) = &self.ruta else { return Ok(()) };
+        let cfg = self.config();
+        match escribir(ruta, &cfg) {
+            Ok(()) => Ok(()),
+            Err(e) => {
+                let mut avisado = self.aviso_escritura.lock().map_err(|e| e.to_string())?;
+                if !*avisado {
+                    *avisado = true;
+                }
+                Err(e)
+            }
+        }
+    }
+}
+

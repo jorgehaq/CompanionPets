@@ -3,45 +3,72 @@
 mod bandeja;
 mod comandos;
 mod config;
+mod config_validacion;
+mod instancias;
 mod ventana;
 
 use comandos::EstadoApp;
 use config::Almacen;
 use tauri::Manager;
 
-fn preparar_config(ruta: Option<std::path::PathBuf>) -> config::Config {
-    let mut cfg = match &ruta {
-        Some(p) => config::cargar(p),
-        None => config::Config::default(),
-    };
-    // Si no existe (o no trae instancias) se arranca con una del pack de fábrica (§8.1).
-    if cfg.instancias.is_empty() && cfg.instancias_huerfanas.is_empty() {
-        cfg.instancias.push(config::instancia_por_defecto(540, 700));
-    }
-    cfg
-}
-
+/// Arranque (§10.3, ficha 003): descubrir packs → cargar config → reconciliar huérfanas →
+/// crear ventanas → bandeja; instancia única sin robar el foco (RF-033).
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             ventana::traer_al_frente(app);
         }))
         .setup(|app| {
-            let ruta = config::ruta_config();
-            let cfg = preparar_config(ruta.clone());
-            let almacen = Almacen::nuevo(cfg.clone(), ruta);
-            let (packs_validos, packs_descartados, avisos) =
-                comandos::descubrir_packs(&comandos::rutas_de_packs(app.handle()));
-            app.manage(EstadoApp::nuevo(almacen, packs_validos.clone(), packs_descartados, avisos));
+            let handle = app.handle().clone();
+            // 1. Packs: fábrica y usuario; el usuario gana por id y un pack roto no impide arrancar.
+            let (fabrica, usuario) = comandos::rutas_de_packs(&handle);
+            let catalogo = packs_core::descubrir(fabrica.as_deref(), usuario.as_deref());
+            let ids_validos: Vec<String> = catalogo.validos.iter().map(|p| p.id.clone()).collect();
 
-            // Una ventana por instancia (D19); si el pack no está, no se crea (RF-001).
+            // 2. Config: respaldo si corrupto, migración, validación §8.1.
+            let ruta = config::ruta_config();
+            let (mut cfg, mut avisos) = match &ruta {
+                Some(p) => config::cargar(p, &ids_validos),
+                None => (config::Config::default(), vec![]),
+            };
+            for a in &catalogo.avisos {
+                avisos.push(a.mensaje.clone());
+            }
+            // 3. Reconciliación: filas sin pack → huérfanas; huérfanas cuyo pack volvió → instancias.
+            instancias::reconciliar_huerfanas(&mut cfg, &ids_validos, &mut avisos);
+            // Config nuevo (sin archivo) → una instancia del pack de fábrica centrada.
+            if !ruta.as_ref().map(|p| p.exists()).unwrap_or(false) && cfg.instancias.is_empty() {
+                let monitores = ventana::monitores_de(&handle);
+                let primario = monitores.first().cloned();
+                let centro = primario
+                    .as_ref()
+                    .map(|m| instancias::centro_para(m, 160, 378))
+                    .unwrap_or((540, 640));
+                let nombre_monitor = primario.map(|m| m.nombre).unwrap_or_default();
+                let alto_util = ventana::alto_util_de(&handle, &nombre_monitor);
+                cfg.instancias.push(config_validacion::instancia_por_defecto(
+                    centro.0, centro.1, &nombre_monitor, alto_util,
+                ));
+            }
+
+            // 4. Ventanas: una por instancia con pack válido; si falla una, las demás siguen.
             for inst in &cfg.instancias {
-                if let Some(pack) = packs_validos.iter().find(|p| p.id == inst.personaje) {
-                    let _ = ventana::crear_ventana(app.handle(), inst, pack);
+                if let Some(pack) = catalogo.validos.iter().find(|p| p.id == inst.personaje) {
+                    if ventana::crear_ventana(&handle, inst, pack).is_err() {
+                        avisos.push(format!("no se pudo crear la ventana de la instancia {}", inst.id));
+                    }
                 }
             }
 
-            bandeja::instalar(app.handle())?;
+            let almacen = Almacen::nuevo(cfg, ruta);
+            app.manage(EstadoApp::nuevo(almacen, catalogo, avisos));
+
+            // Si la config se escribió migrada o con la primera instancia, persiste ya.
+            if let Some(estado) = handle.try_state::<EstadoApp>() {
+                let _ = estado.almacen.marcar();
+            }
+            ventana::iniciar_sonda_hit_test(&handle);
+            bandeja::instalar(&handle)?;
 
             // La ventana `principal` de tauri.conf.json es un cascarón de arranque: nunca se muestra.
             if let Some(principal) = app.get_webview_window("principal") {
@@ -51,10 +78,24 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             comandos::get_estado,
+            comandos::listar_packs,
+            comandos::crear_instancia,
+            comandos::quitar_instancia,
+            comandos::set_nombre,
+            comandos::set_personaje,
+            comandos::set_tamano_cm,
+            comandos::set_ritmo,
+            comandos::set_opacidad,
+            comandos::set_siempre_encima,
+            comandos::set_posicion,
+            comandos::abrir_panel,
+            comandos::cerrar_panel,
+            comandos::hit_test,
+            comandos::iniciar_arrastre,
             comandos::salir
         ])
         .on_window_event(|window, event| {
-            // La app vive en la bandeja: cerrar una ventana no termina el proceso (lote 3).
+            // La app vive en la bandeja: cerrar una ventana no termina el proceso.
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() == "principal" {
                     api.prevent_close();

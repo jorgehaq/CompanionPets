@@ -1,49 +1,159 @@
-//! Ventana de cada instancia (ficha 001, §9.1). Lote 1: crear, rect por tamaño y always-on-top.
-//! Hit-test alfa, arrastre y panel crecido llegan en los lotes 2–3.
+//! Ventana de cada instancia (ficha 001, §9.1): rect, hit-test alfa +4 px, panel 280 px,
+//! multi-monitor y z-order.
+//!
+//! Mecanismo del hit-test: `set_ignore_cursor_events` es de ventana completa, así que se alterna
+//! según la máscara alfa del PNG base. El frontend avisa en `mousemove` del punto local del cursor
+//! (`hit_test`), y la sonda de respaldo (hilo de ≈40 ms) repite la decisión con la posición global
+//! del cursor por si el último `mousemove` se quedó en una zona ya ignorada. Fuera de la silueta
+//! (tolerancia +4 px) la ventana ignora el cursor y el clic atraviesa; el cuerpo, el ⋮ y el panel
+//! abierto (280 + 8 px a la derecha) quedan interactivos (RF-014).
 
+use crate::comandos::EstadoApp;
 use crate::config::Instancia;
-use packs_core::Manifest;
-use tauri::{Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use crate::instancias::{self, MonitorInfo};
+use packs_core::PackValido;
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::Arc;
+use std::time::Duration;
+use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 /// 70 % del alto útil como tope de tamaño (Q-09).
 const TOPE_ALTO: f64 = 0.70;
+/// Reserva del panel ⋮ (§9.2): 280 px de panel + 8 px de separación.
+pub const PANEL_ANCHO: u32 = 280;
+pub const PANEL_GAP: u32 = 8;
+/// Tolerancia del hit-test alrededor de la silueta (Q-07).
+const TOLERANCIA_PX: f64 = 4.0;
+/// Alfa mínimo (0–255) para considerar un píxel «cuerpo».
+const ALFA_MIN: u8 = 8;
+const PERIODO_SONDA: Duration = Duration::from_millis(40);
 
-/// Rect en píxeles físicos: alto = proporcion_alto × alto útil (tope 70 %),
-/// ancho = alto × (base / alto del manifest).
-pub fn rect_para(inst: &Instancia, pack: &Manifest, alto_util_px: u32) -> (u32, u32) {
+/// Rectángulo visible del sprite tal cual está en pantalla.
+pub fn rect_para(inst: &Instancia, pack: &PackValido, alto_util_px: u32) -> (u32, u32) {
     let util = alto_util_px as f64;
     let alto = (inst.proporcion_alto * util).min(TOPE_ALTO * util).max(1.0);
-    let ratio = pack.tamano_nativo_px.base as f64 / pack.tamano_nativo_px.alto.max(1) as f64;
+    let ratio = pack.tamano_nativo_px.1 as f64 / pack.tamano_nativo_px.0.max(1) as f64;
     let ancho = (alto * ratio).max(1.0);
     (ancho.round() as u32, alto.round() as u32)
 }
 
-/// Alto útil (work area) del monitor donde vive la instancia; si no se encuentra, el primario.
-pub fn alto_util_de(app: &tauri::AppHandle, monitor_id: &str) -> u32 {
-    let monitores = app.available_monitors().unwrap_or_default();
-    let elegido = monitores
-        .iter()
-        .find(|m| m.name().map(|n| n == monitor_id).unwrap_or(false))
-        .or_else(|| app.primary_monitor().ok().flatten().as_ref())
-        .or_else(|| monitores.first());
-    match elegido {
-        Some(m) => m.work_area().size.height,
-        None => 1080,
+/// Ancho total de la ventana: el dibujo más, si el panel está abierto, 280 + 8 px.
+pub fn ancho_ventana(ancho_dibujo: u32, panel_abierto: bool) -> u32 {
+    if panel_abierto {
+        ancho_dibujo + PANEL_ANCHO + PANEL_GAP
+    } else {
+        ancho_dibujo
     }
+}
+
+/// Máscara alfa del sprite base (sprite sheet: se usa solo la primera poses).
+pub struct Mascara {
+    pub ancho: u32,
+    pub alto: u32,
+    pub alfa: Vec<u8>,
+}
+
+impl Mascara {
+    /// Carga la máscara de un PNG; si no se puede leer, máscara vacía (todo click-through).
+    pub fn cargar(ruta: &Path) -> Mascara {
+        match image::open(ruta) {
+            Ok(img) => {
+                let rgba = img.to_rgba8();
+                let (w, h) = rgba.dimensions();
+                let alfa: Vec<u8> = rgba.pixels().map(|p| p.0[3]).collect();
+                Mascara { ancho: w, alto: h, alfa }
+            }
+            Err(_) => Mascara { ancho: 0, alto: 0, alfa: vec![] },
+        }
+    }
+
+    fn alfa_en(&self, x: i32, y: i32) -> bool {
+        if x < 0 || y < 0 || x as u32 >= self.ancho || y as u32 >= self.alto {
+            return false;
+        }
+        self.alfa[y as usize * self.ancho as usize + x as usize] >= ALFA_MIN
+    }
+
+    /// Punto interactivo dentro del dibujo escalado a `(ancho_dibujo, alto_dibujo)`, con
+    /// tolerancia de `TOLERANCIA_PX` (4 px) alrededor de la silueta.
+    pub fn es_cuerpo(&self, x: f64, y: f64, ancho_dibujo: u32, alto_dibujo: u32) -> bool {
+        if self.ancho == 0 || self.alto == 0 || ancho_dibujo == 0 || alto_dibujo == 0 {
+            return false;
+        }
+        // Coordenada en píxeles del sprite (frame 0): una fila de frames, solo se usa el primero.
+        let sx = x * self.ancho as f64 / ancho_dibujo as f64;
+        let sy = y * self.alto as f64 / alto_dibujo as f64;
+        let rx = (TOLERANCIA_PX * self.ancho as f64 / ancho_dibujo as f64).ceil().max(1.0) as i32;
+        let ry = (TOLERANCIA_PX * self.alto as f64 / alto_dibujo as f64).ceil().max(1.0) as i32;
+        let cx = sx.round() as i32;
+        let cy = sy.round() as i32;
+        for dy in -ry..=ry {
+            for dx in -rx..=rx {
+                if self.alfa_en(cx + dx, cy + dy) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+/// Traduce los monitores de Tauri a la geometría lógica que usa `instancias`.
+pub fn monitores_de(app: &AppHandle) -> Vec<MonitorInfo> {
+    let mut lista: Vec<MonitorInfo> = Vec::new();
+    if let Ok(monitores) = app.available_monitors() {
+        for m in monitores {
+            let wa = m.work_area();
+            lista.push(MonitorInfo {
+                nombre: m.name().map(|n| n.to_string()).unwrap_or_default(),
+                x: wa.position.x,
+                y: wa.position.y,
+                ancho: wa.size.width,
+                alto: wa.size.height,
+            });
+        }
+    }
+    // El primario va primero: `centro_para` y la recolocación usan `[0]`.
+    if let Ok(Some(primario)) = app.primary_monitor() {
+        if let Some(nombre) = primario.name() {
+            if let Some(pos) = lista.iter().position(|m| m.nombre == nombre) {
+                let p = lista.remove(pos);
+                lista.insert(0, p);
+            }
+        }
+    }
+    lista
+}
+
+pub fn alto_util_de(app: &AppHandle, monitor_id: &str) -> u32 {
+    instancias::alto_util_de(monitor_id, &monitores_de(app))
 }
 
 pub fn etiqueta_ventana(id: &str) -> String {
     format!("mascota-{id}")
 }
 
+pub fn id_de_etiqueta(etiqueta: &str) -> Option<&str> {
+    etiqueta.strip_prefix("mascota-")
+}
+
+fn registrar_mascara(app: &AppHandle, id: &str, pack: &PackValido) {
+    if let Some(estado) = app.try_state::<EstadoApp>() {
+        let ruta = pack.ruta.join(&pack.miniatura);
+        let mascara = Arc::new(Mascara::cargar(&ruta));
+        if let Ok(mut mapa) = estado.mascaras.lock() {
+            mapa.insert(id.to_string(), mascara);
+        }
+    }
+}
+
 /// Crea la ventana de la instancia: transparente, sin decoración ni sombra, encima y fuera de la barra.
-pub fn crear_ventana(
-    app: &tauri::AppHandle,
-    inst: &Instancia,
-    pack: &Manifest,
-) -> tauri::Result<WebviewWindow> {
-    let alto_util = alto_util_de(app, &inst.monitor);
+pub fn crear_ventana(app: &AppHandle, inst: &Instancia, pack: &PackValido) -> tauri::Result<WebviewWindow> {
+    let monitores = monitores_de(app);
+    let alto_util = instancias::alto_util_de(&inst.monitor, &monitores);
     let (ancho, alto) = rect_para(inst, pack, alto_util);
+    let pose = instancias::pose_efectiva(inst, &monitores, ancho as i32, alto as i32);
     let etiqueta = etiqueta_ventana(&inst.id);
     let ventana = WebviewWindowBuilder::new(app, &etiqueta, WebviewUrl::App("index.html".into()))
         .title(format!("CompanionPets · {}", inst.id))
@@ -57,44 +167,161 @@ pub fn crear_ventana(
         .visible(false)
         .build()?;
     let _ = ventana.set_size(PhysicalSize::new(ancho, alto));
-    let _ = ventana.set_position(PhysicalPosition::new(inst.x, inst.y));
+    let _ = ventana.set_position(PhysicalPosition::new(pose.x, pose.y));
+    let _ = ventana.set_ignore_cursor_events(true);
     let _ = ventana.show();
+    registrar_mascara(app, &inst.id, pack);
     Ok(ventana)
 }
 
-/// Aplica el rect vigente (tras cambiar `tamano_cm` o al abrir/cerrar el panel en lote 2).
-pub fn aplicar_rect(
-    app: &tauri::AppHandle,
-    ventana: &WebviewWindow,
-    inst: &Instancia,
-    pack: &Manifest,
-) {
-    let alto_util = alto_util_de(app, &inst.monitor);
+/// Aplica rect, posición efectiva, always-on-top y máscara tras un cambio de la instancia.
+/// La posición del JSON no se toca: si su monitor no está, se pinta centrada en el primario (D30).
+pub fn aplicar_instancia(app: &AppHandle, inst: &Instancia, pack: &PackValido) {
+    let Some(ventana) = app.get_webview_window(&etiqueta_ventana(&inst.id)) else { return };
+    let monitores = monitores_de(app);
+    let alto_util = instancias::alto_util_de(&inst.monitor, &monitores);
     let (ancho, alto) = rect_para(inst, pack, alto_util);
-    let _ = ventana.set_size(PhysicalSize::new(ancho, alto));
-    let _ = ventana.set_position(PhysicalPosition::new(inst.x, inst.y));
+    let pose = instancias::pose_efectiva(inst, &monitores, ancho as i32, alto as i32);
+    let abierto = app.try_state::<EstadoApp>().map(|e| e.panel_abierto(&inst.id)).unwrap_or(false);
+    let _ = ventana.set_size(PhysicalSize::new(ancho_ventana(ancho, abierto), alto));
+    let _ = ventana.set_position(PhysicalPosition::new(pose.x, pose.y));
+    let _ = ventana.set_always_on_top(inst.siempre_encima);
+    registrar_mascara(app, &inst.id, pack);
 }
 
 pub fn set_always_on_top(ventana: &WebviewWindow, encima: bool) {
     let _ = ventana.set_always_on_top(encima);
 }
 
-/// Cierra todas las ventanas `mascota-*` y termina el proceso (RF-032).
-pub fn cerrar_todas(app: &tauri::AppHandle) {
+/// Abre o cierra el panel de una instancia: la ventana crece 280 + 8 px a la derecha (§9.1).
+/// Devuelve `(ancho_dibujo, alto_dibujo)` del rect vigente.
+pub fn redimensionar_para_panel(app: &AppHandle, id: &str, abierto: bool) -> Option<(u32, u32)> {
+    let estado = app.try_state::<EstadoApp>()?;
+    let inst = estado.almacen.config().instancias.into_iter().find(|i| i.id == id)?;
+    let pack = estado.catalogo.validos.iter().find(|p| p.id == inst.personaje)?;
+    let monitores = monitores_de(app);
+    let alto_util = instancias::alto_util_de(&inst.monitor, &monitores);
+    let (ancho, alto) = rect_para(&inst, pack, alto_util);
+    if let Some(ventana) = app.get_webview_window(&etiqueta_ventana(id)) {
+        let _ = ventana.set_size(PhysicalSize::new(ancho_ventana(ancho, abierto), alto));
+        let _ = ventana.set_ignore_cursor_events(!abierto);
+    }
+    estado.marcar_panel(id, abierto);
+    Some((ancho, alto))
+}
+
+/// Decide si el punto local `(x, y)` de la ventana `id` es interactivo y aplica el estado.
+pub fn aplicar_hit_test(estado: &EstadoApp, app: &AppHandle, id: &str, x: f64, y: f64) -> bool {
+    let cfg = estado.almacen.config();
+    let Some(inst) = cfg.instancias.iter().find(|i| i.id == id) else { return false };
+    let Some(pack) = estado.catalogo.validos.iter().find(|p| p.id == inst.personaje) else { return false };
+    let monitores = monitores_de(app);
+    let alto_util = instancias::alto_util_de(&inst.monitor, &monitores);
+    let (ancho_dibujo, alto_dibujo) = rect_para(inst, pack, alto_util);
+    let interactivo = if estado.panel_abierto(id) && x >= ancho_dibujo as f64 {
+        x <= (ancho_dibujo + PANEL_ANCHO + PANEL_GAP) as f64 && y >= 0.0 && y <= alto_dibujo as f64
+    } else {
+        match estado.mascaras.lock().ok().and_then(|m| m.get(id).cloned()) {
+            Some(mascara) => mascara.es_cuerpo(x, y, ancho_dibujo, alto_dibujo),
+            None => false,
+        }
+    };
+    if let Some(ventana) = app.get_webview_window(&etiqueta_ventana(id)) {
+        let _ = ventana.set_ignore_cursor_events(!interactivo);
+    }
+    interactivo
+}
+
+/// Consulta puntual del frontend en `mousemove`: `true` si el punto es interactivo.
+pub fn consultar_hit_test(app: &AppHandle, id: &str, x: f64, y: f64) -> bool {
+    match app.try_state::<EstadoApp>() {
+        Some(estado) => aplicar_hit_test(&estado, app, id, x, y),
+        None => false,
+    }
+}
+
+/// Sonda de respaldo: cada 40 ms repite la decisión con la posición global del cursor.
+pub fn iniciar_sonda_hit_test(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(PERIODO_SONDA);
+        let Some(estado) = app.try_state::<EstadoApp>() else { continue };
+        if estado.saliendo() {
+            return;
+        }
+        let ventanas: Vec<(String, WebviewWindow)> = app
+            .webview_windows()
+            .into_iter()
+            .filter(|(e, _)| e.starts_with("mascota-"))
+            .collect();
+        for (etiqueta, ventana) in ventanas {
+            let Some(id) = id_de_etiqueta(&etiqueta).map(str::to_string) else { continue };
+            let Ok(cursor) = ventana.cursor_position() else { continue };
+            let Ok(pos) = ventana.outer_position() else { continue };
+            let Ok(tam) = ventana.inner_size() else { continue };
+            let x = cursor.x - pos.x as f64;
+            let y = cursor.y - pos.y as f64;
+            let dentro = x >= 0.0 && y >= 0.0 && x < tam.width as f64 && y < tam.height as f64;
+            if !dentro {
+                let _ = ventana.set_ignore_cursor_events(true);
+                continue;
+            }
+            if estado.panel_abierto(&id) {
+                aplicar_hit_test(&estado, &app, &id, x, y);
+                continue;
+            }
+            let cfg = estado.almacen.config();
+            let Some(inst) = cfg.instancias.iter().find(|i| i.id == id) else { continue };
+            let Some(pack) = estado.catalogo.validos.iter().find(|p| p.id == inst.personaje) else {
+                continue;
+            };
+            let monitores = monitores_de(&app);
+            let alto_util = instancias::alto_util_de(&inst.monitor, &monitores);
+            let (ancho_dibujo, alto_dibujo) = rect_para(inst, pack, alto_util);
+            let interactivo = match estado.mascaras.lock().ok().and_then(|m| m.get(&id).cloned()) {
+                Some(mascara) => mascara.es_cuerpo(x, y, ancho_dibujo, alto_dibujo),
+                None => false,
+            };
+            let _ = ventana.set_ignore_cursor_events(!interactivo);
+        }
+    });
+}
+
+/// Trae al frente una ventana de instancia sin robar el foco: alterna su always-on-top.
+pub fn traer_al_frente_ventana(app: &AppHandle, id: &str) {
+    let Some(ventana) = app.get_webview_window(&etiqueta_ventana(id)) else { return };
+    let encima = app
+        .try_state::<EstadoApp>()
+        .and_then(|e| e.almacen.config().instancias.iter().find(|i| i.id == id).map(|i| i.siempre_encima))
+        .unwrap_or(true);
+    let _ = ventana.set_always_on_top(false);
+    let _ = ventana.set_always_on_top(encima);
+    let _ = ventana.show();
+}
+
+/// Cierra todas las ventanas y termina el proceso (RF-032).
+pub fn cerrar_todas(app: &AppHandle) {
     for (etiqueta, ventana) in app.webview_windows() {
-        if etiqueta.starts_with("mascota-") {
-            let _ = ventana.close();
+        if etiqueta.starts_with("mascota-") || etiqueta == "principal" {
+            let _ = ventana.destroy();
         }
     }
     app.exit(0);
 }
 
-/// Trae al frente las ventanas de instancia (segundo lanzamiento, instancia única).
-pub fn traer_al_frente(app: &tauri::AppHandle) {
+/// Trae al frente las ventanas de instancia (segundo lanzamiento, instancia única, sin foco).
+pub fn traer_al_frente(app: &AppHandle) {
     for (etiqueta, ventana) in app.webview_windows() {
         if etiqueta.starts_with("mascota-") {
             let _ = ventana.unminimize();
             let _ = ventana.show();
+            let _ = ventana.set_always_on_top(false);
+            let _ = ventana.set_always_on_top(true);
         }
     }
+}
+
+/// Mapa vacío de máscaras; existe para que `EstadoApp` lo cree sin depender de este módulo.
+pub fn mapa_vacio() -> HashMap<String, Arc<Mascara>> {
+    HashMap::new()
 }

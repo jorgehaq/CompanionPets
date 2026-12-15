@@ -31,6 +31,12 @@ export interface Accion {
   cada_min_s?: number;
   cada_max_s?: number;
   veces?: number;
+  es_puntual?: boolean;
+}
+
+export interface AvisoPack {
+  codigo: string;
+  mensaje: string;
 }
 
 export interface PackManifest {
@@ -41,11 +47,17 @@ export interface PackManifest {
   descripcion?: string;
   tamano_nativo_px: { alto: number; base: number };
   pivote: { x: number; y: number };
+  accion_base?: string;
   acciones: Accion[];
   personalidad: {
     pose_base: string;
     respiracion: { activa: boolean; amplitud_px: number; periodo_s: number };
   };
+  // Los añade el cascarón al validar el pack (lote 2).
+  ruta?: string;
+  miniatura?: string;
+  origen?: string;
+  avisos?: AvisoPack[];
 }
 
 export interface PackCatalogo {

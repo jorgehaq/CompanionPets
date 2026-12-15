@@ -1,5 +1,7 @@
 import "./estilos.css";
 import { estadoDemo, rutaSpriteDemo } from "./demo";
+import { conectarGesto, puenteDemo, type PuenteInstancia } from "./instancia";
+import { conectarHitTest } from "./hit-test";
 import type { Accion, EstadoCascaron, Instancia, PackManifest } from "./tipos";
 
 interface VentanaTauri {
@@ -12,11 +14,33 @@ const esTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in (windo
 const ALTO_UTIL_DEMO = 1080;
 const TOPE_ALTO = 0.7; // Q-09: 70 % del alto útil como máximo
 
+// La ventana `principal` de tauri.conf.json es solo cascarón: la página real es la de cada instancia.
+async function etiquetaVentana(): Promise<string> {
+  if (!esTauri) return "demo";
+  const { getCurrentWindow } = await import("@tauri-apps/api/window");
+  return getCurrentWindow().label;
+}
+
+function idDeEtiqueta(etiqueta: string): string | null {
+  return etiqueta.startsWith("mascota-") ? etiqueta.slice("mascota-".length) : null;
+}
+
+async function invocar<T>(comando: string, args?: Record<string, unknown>): Promise<T> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<T>(comando, args);
+}
+
 async function obtenerEstado(): Promise<EstadoCascaron> {
   if (!esTauri) return estadoDemo();
-  // Import diferido: el bundle de navegador (modo demo) no toca la API de Tauri.
-  const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<EstadoCascaron>("get_estado");
+  return invocar<EstadoCascaron>("get_estado");
+}
+
+/** URL del sprite: en demo bajo `./packs/`; en Tauri por el protocolo de assets hacia la carpa` del pack. */
+async function urlSprite(pack: PackManifest, sprite: string): Promise<string> {
+  if (!esTauri) return rutaSpriteDemo(sprite);
+  const { convertFileSrc } = await import("@tauri-apps/api/core");
+  const base = (pack.ruta ?? `packs/${pack.id}`).replace(/\\/g, "/");
+  return convertFileSrc(`${base}/${sprite}`);
 }
 
 function accionBase(pack: PackManifest): Accion {
@@ -31,18 +55,8 @@ function packDe(packId: string, estado: EstadoCascaron): PackManifest {
   return pack;
 }
 
-function urlSprite(pack: PackManifest, sprite: string): string {
-  // En demo el pack vive bajo ./packs/ servido por Vite; en Tauri lo resolverá el lote 2.
-  void pack;
-  return rutaSpriteDemo(sprite);
-}
-
 function escaparHtml(texto: string): string {
-  return texto
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+  return texto.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 function nombreVisible(inst: Instancia, pack: PackManifest): string {
@@ -51,11 +65,10 @@ function nombreVisible(inst: Instancia, pack: PackManifest): string {
 
 function altoPx(inst: Instancia): number {
   const util = esTauri ? window.innerHeight : ALTO_UTIL_DEMO;
-  const alto = inst.proporcion_alto * util;
-  return Math.round(Math.min(alto, TOPE_ALTO * util));
+  return Math.round(Math.min(inst.proporcion_alto * util, TOPE_ALTO * util));
 }
 
-function montarMascota(inst: Instancia, pack: PackManifest): HTMLElement {
+async function montarMascota(inst: Instancia, pack: PackManifest): Promise<HTMLElement> {
   const base = accionBase(pack);
   const alto = altoPx(inst);
   const anchoPose = Math.round(alto * (pack.tamano_nativo_px.base / pack.tamano_nativo_px.alto));
@@ -65,13 +78,17 @@ function montarMascota(inst: Instancia, pack: PackManifest): HTMLElement {
   mascota.className = "mascota";
   mascota.style.setProperty("--opacidad-mascota", String(inst.opacidad));
 
+  const cuerpo = document.createElement("div");
+  cuerpo.className = "cuerpo";
+  cuerpo.dataset.instancia = inst.id;
+
   const sprite = document.createElement("div");
   sprite.className = "sprite-vista respira";
   sprite.setAttribute("role", "img");
   sprite.setAttribute("aria-label", nombreVisible(inst, pack));
   sprite.style.width = `${anchoPose}px`;
   sprite.style.height = `${alto}px`;
-  sprite.style.backgroundImage = `url("${urlSprite(pack, base.sprite)}")`;
+  sprite.style.backgroundImage = `url("${await urlSprite(pack, base.sprite)}")`;
   sprite.style.backgroundSize = `${anchoTotal}px ${alto}px`;
   if (pack.personalidad.respiracion.activa) {
     sprite.style.setProperty("--respira-periodo", `${pack.personalidad.respiracion.periodo_s}s`);
@@ -79,8 +96,9 @@ function montarMascota(inst: Instancia, pack: PackManifest): HTMLElement {
   } else {
     sprite.classList.remove("respira");
   }
+  cuerpo.appendChild(sprite);
 
-  mascota.appendChild(sprite);
+  mascota.appendChild(cuerpo);
   mascota.appendChild(botonPanel(inst, pack));
   mascota.appendChild(panel(inst, pack));
   return mascota;
@@ -124,33 +142,65 @@ function panel(inst: Instancia, pack: PackManifest): HTMLElement {
       <span class="panel-etiqueta">Opacidad</span>
       <span class="panel-valor">${inst.opacidad.toFixed(2)}</span>
     </div>
-    <p class="panel-nota">Controles editables y persistencia: lotes 2–3.</p>
+    <p class="panel-nota">Controles editables y persistencia: lote 3.</p>
   `;
   return el;
 }
 
-function conectarPanel(mascota: HTMLElement): void {
+function puenteDe(inst: Instancia): PuenteInstancia {
+  if (!esTauri) return puenteDemo(inst);
+  return {
+    abrirPanel: async () => {
+      await invocar("abrir_panel", { id: inst.id });
+    },
+    cerrarPanel: async () => {
+      await invocar("cerrar_panel", { id: inst.id });
+    },
+    setPosicion: async (x, y, monitor) => invocar<Instancia>("set_posicion", { id: inst.id, x, y, monitor }),
+    iniciarArrastre: async () => invocar("iniciar_arrastre", { id: inst.id }),
+    startDragging: async () => {
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      await getCurrentWindow().startDragging();
+    },
+    poseActual: async () => {
+      const { getCurrentWindow, currentMonitor } = await import("@tauri-apps/api/window");
+      const ventana = getCurrentWindow();
+      const pos = await ventana.outerPosition();
+      const escala = await ventana.scaleFactor();
+      const monitor = await currentMonitor();
+      return {
+        x: Math.round(pos.x / escala),
+        y: Math.round(pos.y / escala),
+        monitor: monitor?.name ?? "",
+      };
+    },
+  };
+}
+
+function conectarPanel(mascota: HTMLElement, puente: PuenteInstancia): (abierto: boolean) => void {
   const boton = mascota.querySelector<HTMLButtonElement>(".boton-panel");
   const panelEl = mascota.querySelector<HTMLElement>(".panel");
   const cerrar = mascota.querySelector<HTMLButtonElement>(".panel-cerrar");
-  if (!boton || !panelEl || !cerrar) return;
+  if (!boton || !panelEl || !cerrar) return () => {};
 
-  const abrir = (abierto: boolean): void => {
+  const mostrar = (abierto: boolean, avisarCascaron: boolean): void => {
     panelEl.hidden = !abierto;
     boton.setAttribute("aria-expanded", String(abierto));
     boton.setAttribute("aria-label", abierto ? "Cerrar panel" : "Abrir panel");
     if (abierto) cerrar.focus();
     else boton.focus();
+    if (avisarCascaron) void (abierto ? puente.abrirPanel() : puente.cerrarPanel()).catch(() => {});
   };
 
-  boton.addEventListener("click", () => abrir(panelEl.hidden));
-  cerrar.addEventListener("click", () => abrir(false));
+  boton.addEventListener("click", () => mostrar(panelEl.hidden, true));
+  cerrar.addEventListener("click", () => mostrar(false, true));
   document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape" && !panelEl.hidden) abrir(false);
+    if (ev.key === "Escape" && !panelEl.hidden) mostrar(false, true);
   });
+  return (abierto: boolean) => mostrar(abierto, false);
 }
 
-function pintar(estado: EstadoCascaron): void {
+async function pintar(estado: EstadoCascaron, etiqueta: string): Promise<void> {
   const app = document.getElementById("app");
   if (!app) return;
   app.replaceChildren();
@@ -159,7 +209,9 @@ function pintar(estado: EstadoCascaron): void {
   raiz.className = esTauri ? "ventana-instancia" : "demo-escritorio";
   app.appendChild(raiz);
 
-  const inst = estado.config.instancias[0];
+  const id = idDeEtiqueta(etiqueta);
+  // Cada ventana es UNA instancia (D19): se busca la suya; en demo, la primera.
+  const inst = id ? estado.config.instancias.find((i) => i.id === id) : estado.config.instancias[0];
   if (!inst) {
     const vacio = document.createElement("p");
     vacio.className = "panel-nota";
@@ -169,8 +221,17 @@ function pintar(estado: EstadoCascaron): void {
   }
 
   const pack = packDe(inst.personaje, estado);
-  const mascota = montarMascota(inst, pack);
-  conectarPanel(mascota);
+  const mascota = await montarMascota(inst, pack);
+  const puente = puenteDe(inst);
+  const mostrarPanel = conectarPanel(mascota, puente);
+  const cuerpo = mascota.querySelector<HTMLElement>(".cuerpo");
+  if (cuerpo) {
+    conectarGesto(cuerpo, puente, () => mostrarPanel(true));
+    const consulta = esTauri
+      ? (x: number, y: number) => invocar<boolean>("hit_test", { id: inst.id, x, y })
+      : null;
+    conectarHitTest(cuerpo, consulta);
+  }
   raiz.appendChild(mascota);
 }
 
@@ -183,8 +244,10 @@ async function arrancar(): Promise<void> {
     app.appendChild(cargando);
   }
   try {
+    const etiqueta = await etiquetaVentana();
+    if (esTauri && idDeEtiqueta(etiqueta) === null) return; // ventana `principal` oculta de arranque
     const estado = await obtenerEstado();
-    pintar(estado);
+    await pintar(estado, etiqueta);
   } catch (err) {
     if (!app) return;
     app.replaceChildren();
