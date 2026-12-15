@@ -1,0 +1,225 @@
+@import "./tema.css";
+
+/* La ventana de la instancia es transparente: solo el sprite pinta píxeles. */
+html,
+body {
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+}
+
+#app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* --- Modo demo (navegador): una franja de escritorio simbólica --- */
+.demo-escritorio {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 24px;
+  background-color: #1a1a1a;
+  background-image: linear-gradient(#242424 1px, transparent 1px),
+    linear-gradient(90deg, #242424 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.demo-escritorio::before {
+  content: "MODO DEMO · navegador (sin Tauri)";
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.04em;
+  color: var(--texto-tenue);
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+
+/* --- Mascota --- */
+.mascota {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+}
+
+/* El sprite se recorta al frame 0 del PNG (una fila de F frames, §11) */
+.sprite-vista {
+  display: block;
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  image-rendering: auto;
+}
+
+/* Respiración D17: ±2 px con periodo 4 s, solo CSS (sin rAF, RF-025) */
+@media (prefers-reduced-motion: no-preference) {
+  .sprite-vista.respira {
+    animation: respirar 4s ease-in-out infinite;
+  }
+}
+
+@keyframes respirar {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+/* La opacidad va solo sobre el sprite, nunca sobre el panel (RF-021) */
+.mascota {
+  --opacidad-mascota: 1;
+}
+
+.mascota .sprite-vista {
+  opacity: var(--opacidad-mascota);
+}
+
+/* --- Botón ⋮ (esquina superior derecha del personaje) --- */
+.boton-panel {
+  position: absolute;
+  top: 4px;
+  right: -4px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--texto);
+  background: rgba(18, 18, 18, 0.82);
+  border: 1px solid var(--borde-control);
+  border-radius: 6px;
+  opacity: 0.55;
+  transition: opacity 120ms ease;
+}
+
+.mascota:hover .boton-panel,
+.boton-panel:focus-visible,
+.boton-panel[aria-expanded="true"] {
+  opacity: 1;
+}
+
+/* --- Panel ⋮ (280 px, §9.2) --- */
+.panel {
+  position: absolute;
+  top: 40px;
+  right: calc(-280px - 8px);
+  width: 280px;
+  background: var(--fondo);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  padding: 12px;
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  color: var(--texto);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  user-select: text;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.panel-cabecera {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.panel-titulo {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--texto);
+}
+
+.panel-cerrar {
+  background: transparent;
+  border-color: transparent;
+  color: var(--texto-tenue);
+  padding: 2px 6px;
+  font-size: var(--fs-sm);
+}
+
+.panel-cerrar:hover {
+  color: var(--texto);
+  border-color: var(--borde-control);
+}
+
+.panel-fila {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 0;
+  border-top: 1px solid var(--borde);
+}
+
+.panel-etiqueta {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--texto-tenue);
+}
+
+.panel-valor {
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  color: var(--texto);
+}
+
+.panel-nota {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--borde);
+  font-size: var(--fs-xs);
+  color: var(--texto-tenue);
+}
+
+.panel-error {
+  margin: 8px 0 0;
+  color: var(--error);
+}
+
+.panel-error::before {
+  content: "! ";
+  font-weight: 700;
+}
+
+.cargando {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  color: var(--texto-tenue);
+}
+
+.cargando::after {
+  content: "";
+  animation: puntos 1.2s steps(4, end) infinite;
+}
+
+@keyframes puntos {
+  0% {
+    content: "";
+  }
+  25% {
+    content: ".";
+  }
+  50% {
+    content: "..";
+  }
+  75% {
+    content: "...";
+  }
+}

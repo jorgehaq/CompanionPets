@@ -9,15 +9,18 @@ pintada por WebView2). No hay servidor, ni `localhost`, ni red.
 
 ## Estado del repositorio (2026-12-15)
 
-**Solo existe la documentación.** El SDD y sus 5 fichas viven en `.joz-plane/contexto/sdd/`.
-El paso de implementación del plan `018` todavía no se ejecutó: aún no hay `package.json`,
-`src/`, `src-tauri/`, `packs/` ni `tools/`. La trazabilidad está en
-`.joz-plane/contexto/planes/trazabilidad-018.md` y el informe de pruebas en
-`.joz-plane/contexto/planes/019-informe-pruebas.md`.
+**Esqueleto del lote 1 escrito** (plan `021`). Ya existen `package.json`, `src/` (modo demo en
+navegador y modo Tauri), `src-tauri/` (cascarón Rust con `config`, `ventana`, `comandos`,
+`bandeja` y el crate puro `packs-core`), `packs/bugs-bunny/` con `manifest.json`,
+`sprites/base.png` y `scripts/generar-sprites.mjs`, `scripts/test-packs.mjs` y
+`tools/medir.ps1` (esqueleto: solo `instancias` lee `config.json`; el resto responde
+«sin implementar en lote 1»). Los lotes 2 y 3 (`002-nucleo-packs-ventana.md`,
+`003-interfaz-empaquetado.md`) completan validación PK-01…PK-10, motor de acciones, paneles,
+bandeja y empaquetado.
 
-Los comandos de abajo son los del SDD §13 y funcionarán cuando exista el código; el orden de
-implementación está en `.joz-plane/contexto/planes/lotes/001-esqueleto.md` →
-`002-nucleo-packs-ventana.md` → `003-interfaz-empaquetado.md`.
+En hp: `npm install`, `npm run build`, `npm run dev -- --port <p> --host 0.0.0.0` (vista demo en
+navegador) y `npm run test -- packs` (cargo en `~/.cargo/bin`, sin Tauri). Tauri y
+`tools\medir.ps1` son **pc-only**: en hp se escriben pero no se ejecutan.
 
 ## Dónde se trabaja
 
@@ -45,11 +48,18 @@ Get-Process -Name CompanionPets | Select-Object WorkingSet64
 powershell -File .\tools\medir.ps1 -Que ram -Mascotas 10
 ```
 
-Comandos que no exigen ventana (cuando exista el código):
+Comandos que no exigen ventana:
 
 ```powershell
-npm run test                                   # batería del contrato de packs
+npm run build                                  # typecheck + Vite
+npm run test -- packs                          # batería del contrato de packs (packs-core)
 powershell -File .\tools\medir.ps1 -Que <que>  # pixel, rect, clic-fondo, clic-cuerpo, arrastre, …
+```
+
+Vista previa en navegador (modo demo, datos desde `packs/bugs-bunny/manifest.json`):
+
+```powershell
+npm run dev -- --port 5173 --host 0.0.0.0
 ```
 
 ## Rutas en pc

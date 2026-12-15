@@ -136,7 +136,8 @@ motivo). El lote 2 amplía a `validar_manifest(json, dir)` con `PK-01…PK-10`.
 
 ## Estado
 
-- Hecho:
-- Archivos tocados:
-- Contratos expuestos:
-- Falta:
+- Hecho: esqueleto completo lote 1; `npm install` + `npm run build` (tsc + vite) verde; `D17 OK`; `base.png` 260×480 RGBA con alfa 0 en esquinas; `npm run test -- packs` → 12 tests `packs-core` ok; `npm run dev -- --port 5199 --host 0.0.0.0` sirve `/` (200) con sprite y manifest; `.joz-plane/config.json` declara `vista`; `wc -l` de todo `.ts`/`.rs` ≤ 400 (máx. 398); `CompanionPets` en `tauri.conf.json` y `package.json`, sin `BugsBunnyPet`.
+- Archivos tocados: `package.json`, `index.html`, `vite.config.ts`, `tsconfig.json`, `src/{main.ts,tipos.ts,estilos.css,tema.css,demo.ts}`, `.joz-plane/contexto/diseno/brief.md`, `.joz-plane/config.json`, `src-tauri/{Cargo.toml,build.rs,tauri.conf.json,capabilities/default.json,icons/icon.png}`, `src-tauri/src/{main.rs,config.rs,ventana.rs,comandos.rs,bandeja.rs}`, `src-tauri/crates/packs-core/{Cargo.toml,src/lib.rs}`, `packs/bugs-bunny/{manifest.json,sprites/base.png}`, `scripts/{generar-sprites.mjs,test-packs.mjs}`, `tools/medir.ps1`, `README.md`.
+- Contratos expuestos: `src/tipos.ts` (Instancia, Config, Accion, PackManifest, PackCatalogo, PackDescartado, EstadoCascaron) e IPC `get_estado` (devuelve `{config, packs_validos, packs_descartados, avisos}`) y `salir`; en Rust `config::{Config, Instancia, Almacen, cargar/escribir/parsear/serializar}` con escritura atómica `.tmp`+rename y agrupada 300 ms; `ventana::{crear_ventana, aplicar_rect, set_always_on_top, rect_para}`; `comandos::{descubrir_packs, rutas_de_packs}`; `packs_core::{Manifest, Accion, validar_minimo}` (PK-02/03/04/05/08/09); `bandeja::instalar` con las 3 entradas exactas; `tools/medir.ps1` con todas las ramas (`instancias` real, resto «sin implementar en lote 1»).
+- Falta: pc-only sin verificar en hp (`npm run tauri dev|build`, `medir.ps1 -Que rect|pixel|posiciones`, `%APPDATA%`): en hp no hay WebKitGTK/WebView2 ni PowerShell; el cascarón Rust no se compila aquí. Lotes 2–3: validación PK-01…PK-10 con sprites en disco, sprites parpadeo/zanahoria, `listar_packs` + comandos `set_*`/`crear_instancia`, motor de acciones, panel editable, arranque con Windows, `medir.ps1` completo.
+- Notas: `vite.config.ts` toma `PORT` (o `--port`) con 1420 por defecto (lo espera `tauri dev`); `scripts/test-packs.mjs` antepone `~/.cargo/bin` al PATH; `src/demo.ts` usa el manifest real con import JSON.

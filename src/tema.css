@@ -1,0 +1,62 @@
+:root {
+  color-scheme: dark;
+
+  /* Tokens RNF-TEMA: contraste medido en .joz-plane/contexto/diseno/brief.md */
+  --fondo: #121212;
+  --texto: #e8e8e8;
+  --texto-tenue: #a8a8a8;
+  --acento: #f5c542;
+  --error: #ff6b6b;
+  --borde: #3a3a3a;
+  --borde-control: #6e6e6e;
+  --superficie: #1c1c1c;
+  --superficie-alta: #262626;
+
+  --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+
+  /* Escala propia de CompanionPets, no la del panel de JOZ-PLANE */
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-base: 13px;
+  --fs-lg: 15px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: var(--sans);
+  font-size: var(--fs-base);
+  color: var(--texto);
+  background: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: var(--superficie-alta);
+  border: 1px solid var(--borde-control);
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--acento);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

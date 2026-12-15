@@ -1,0 +1,6 @@
+{
+  "vista": {
+    "cmd": "npm run dev -- --port {puerto} --host 0.0.0.0",
+    "ruta": "/"
+  }
+}
