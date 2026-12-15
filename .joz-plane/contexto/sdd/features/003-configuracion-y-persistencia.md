@@ -35,17 +35,18 @@ contraste medido**, también los estados de error.
    valores por defecto (10 cm, `normal`, opacidad 1,0, siempre encima) en una posición libre que no tape
    exactamente a otra. Con 10 instancias la entrada aparece **deshabilitada con el motivo escrito** (RF-007).
 4. **Abrir el ⋮.** Clic corto sobre el cuerpo o botón ⋮ (ficha 001). El panel se ancla junto a **esa**
-   instancia, toma el foco y muestra los seis controles de §9.2.
-5. **Cambiar un control.** El frontend manda la intención por IPC (`set_personaje`, `set_tamano_cm`,
+   instancia, toma el foco y muestra los siete controles de §9.2 (incluye el campo `nombre`, Q-10 cerrada el 2026-12-14).
+5. **Cambiar un control.** El frontend manda la intención por IPC (`set_nombre`, `set_personaje`, `set_tamano_cm`,
    `set_ritmo`, `set_opacidad`, `set_siempre_encima`); el cascarón valida, aplica y **devuelve el valor
    aplicado**; el frontend pinta ese valor, no el que pidió.
 6. **Escribir.** Toda escritura va con retardo agrupado de ≈ 300 ms, en `config.json.tmp` y renombrado sobre el
    definitivo. Nunca en cada frame, nunca un JSON a medias (RF-030).
 7. **Cambiar de personaje** (D27): conserva posición, monitor, tamaño y opacidad; el ritmo y las acciones pasan
    a las del pack nuevo (RF-010, ficha 002).
-8. **Tamaño en cm** (RF-017, D23, D24): slider 5–20 en pasos de 1 cm con presets 5 · 10 · 20 marcados. Se
-   guardan `tamano_cm` **y** `proporcion_alto`; el ⋮ anuncia el cm resultante, también tras cambiar de monitor
-   (RF-018).
+8. **Tamaño en cm** (RF-017, D23, D24): slider 5–20 en pasos de 1 cm con presets 5 · 10 · 20 marcados; el
+   máximo real es el 70 % del alto útil de la pantalla (Q-09, cerrada el 2026-12-14: en 1080 px da los 20 cm; en
+   768 px baja a ~14 cm). Se guardan `tamano_cm` **y** `proporcion_alto`; el ⋮ anuncia el cm resultante, también
+   tras cambiar de monitor (RF-018).
 9. **Quitar una mascota** (RF-011): el panel pide confirmación **dentro del propio panel** (no un diálogo del
    SO), cierra la ventana, borra su fila y no toca a las demás. Si era la última, la app **sigue viva** con la
    bandeja (D26).
@@ -77,7 +78,8 @@ validación completas en §8.1 del SDD; aquí, el resumen operativo:
 
 **Reglas de escritura:** atómica (`.tmp` + rename) · agrupada ≈ 300 ms · se escribe al cambiar un valor, al
 soltar un arrastre, al añadir o quitar y al salir · **campos desconocidos se conservan** al reescribir
-(tolerancia a versiones futuras, Q-05) · el archivo corrupto no se borra: se respalda.
+(tolerancia a versiones futuras, Q-05 cerrada el 2026-12-14; lo comprueba PT-29) · el archivo corrupto no se
+borra: se respalda.
 
 ## Panel ⋮ por mascota y panel global
 
@@ -86,6 +88,7 @@ todos los controles visibles sin scroll a 100 % de escala:
 
 | Control | Tipo | Rango / valores | Efecto |
 |---|---|---|---|
+| Nombre | campo de texto | libre, ≤ 40 caracteres; vacío → `null` | Nombre visible de esa mascota (Q-10, cerrada el 2026-12-14: **sí** al `nombre` visible y editable en el ⋮); vacío muestra el `nombre` del pack |
 | Personaje | selector con miniatura | todos los packs válidos | Cambia dibujo y acciones; conserva posición, tamaño y opacidad (D27) |
 | Tamaño | slider + presets **5 · 10 · 20** | 5–20 cm, paso 1 cm | Escala en vivo; el valor se anuncia **en cm**, no solo como posición del slider |
 | Ritmo | segmentado | Lento · Normal · Rápido | Escala los intervalos de las acciones de esa mascota (ficha 002) |
@@ -94,7 +97,8 @@ todos los controles visibles sin scroll a 100 % de escala:
 | Quitar esta mascota | botón destructivo | — | Confirmación dentro del panel; cierra la instancia y borra su fila |
 
 Cada control con sus estados normal, hover, activo, foco, deshabilitado y error («no se pudo guardar», en
-`--error`). **El ⋮ no tiene** arrancar con Windows, añadir mascota ni salir: eso es global.
+`--error`). **El ⋮ no tiene** arrancar con Windows, añadir mascota ni salir: eso es global. La acción «centrar»
+está **descartada** (Q-10, cerrada el 2026-12-14): no se añade al ⋮.
 
 **Panel global (RF-027, D26)** — bandeja del sistema, exactamente tres entradas:
 
@@ -146,20 +150,20 @@ son de partida y se **re-miden con herramienta** al implementar (PT-14): un crit
 | ID | Criterio | Cómo se comprueba | Verde si |
 |---|---|---|---|
 | **CA-003-1** | El JSON tiene la forma y el `schema_version` | `Get-Content "$env:APPDATA\CompanionPets\config.json" \| ConvertFrom-Json \| Select-Object schema_version` | Imprime `1` |
-| **CA-003-2** | Persistencia de los ajustes por mascota | Cambiar los cinco controles del ⋮ y mover la mascota, «Salir», relanzar y `Get-Content "$env:APPDATA\CompanionPets\config.json"` | El JSON refleja **seis** valores (personaje, tamaño, ritmo, opacidad, siempre encima y posición) y la app los muestra igual al reabrir. «Quitar» es el sexto control del panel, pero no se persiste: ejecuta |
+| **CA-003-2** | Persistencia de los ajustes por mascota | Cambiar los seis controles del ⋮ (incluido el `nombre`) y mover la mascota, «Salir», relanzar y `Get-Content "$env:APPDATA\CompanionPets\config.json"` | El JSON refleja **siete** valores (nombre, personaje, tamaño, ritmo, opacidad, siempre encima y posición) y la app los muestra igual al reabrir. «Quitar» es otro control del panel, pero no se persiste: ejecuta |
 | **CA-003-3** | No escribe sin cambios | `(Get-Item "$env:APPDATA\CompanionPets\config.json").LastWriteTime` dos veces separadas 60 s sin tocar nada | La fecha impresa es **la misma** |
 | **CA-003-4** | Escritura atómica | `Get-ChildItem "$env:APPDATA\CompanionPets\" -Filter "*.tmp"` durante un arrastre | Nunca queda un `.tmp` huérfano tras el renombrado; el JSON parsea siempre |
 | **CA-003-5** | Techo de 10 instancias | Añadir 11 desde la bandeja y luego `(Get-Content "$env:APPDATA\CompanionPets\config.json" \| ConvertFrom-Json).instancias.Count` | Imprime `10`, y el panel global dice el motivo |
 | **CA-003-6** | Quitar la del medio no corre las demás | Anotar personaje/tamaño/posición de tres instancias, quitar la segunda y `Get-Content …\| ConvertFrom-Json \| Select -Expand instancias` | Las dos restantes conservan **todos** sus valores |
 | **CA-003-7** | Quitar la última deja la app viva | Quitar todas y luego `Get-Process -Name CompanionPets` | El proceso responde y el icono de la bandeja sigue ahí |
-| **CA-003-8** | El panel tiene los seis controles y los de nadie más | Manual + `powershell -File .\tools\medir.ps1 -Que panel -Instancia <id>` | Imprime los seis controles con etiqueta textual; no aparece ningún ajuste de otra mascota |
+| **CA-003-8** | El panel tiene los siete controles y los de nadie más | Manual + `powershell -File .\tools\medir.ps1 -Que panel -Instancia <id>` | Imprime los siete controles con etiqueta textual; no aparece ningún ajuste de otra mascota |
 | **CA-003-9** | La bandeja tiene exactamente tres entradas | Abrir el icono de bandeja y luego `powershell -File .\tools\medir.ps1 -Que bandeja` | Imprime «Añadir mascota», «Arrancar con Windows», «Salir» y nada más |
 | **CA-003-10** | Tamaño en cm con la cifra de §8.4 | Poner 10 cm y correr `powershell -File .\tools\medir.ps1 -Que alto -Instancia <id>` | Imprime **378 ± 2 px** en pantalla de 1080 px útiles; al recalcular el cm da 10 ± 0,1 |
 | **CA-003-11** | La proporción sobrevive al cambio de monitor | Mover la mascota de 1080 a 1440 px útiles y `Get-Content "$env:APPDATA\CompanionPets\config.json"` | `proporcion_alto` es la misma; `tamano_cm` se recalculó y el ⋮ muestra el cm resultante |
 | **CA-003-12** | La opacidad no afecta al panel | Bajar la opacidad a 0,35 y `powershell -File .\tools\medir.ps1 -Que alpha -Instancia <id> -Panel abierto` | El personaje queda translúcido (alfa ≈ 0,35) y el panel conserva alfa 1,0 |
 | **CA-003-13** | JSON corrupto se respalda y se recupera | `Set-Content "$env:APPDATA\CompanionPets\config.json" "basura{"` → reabrir → `Get-ChildItem "$env:APPDATA\CompanionPets\*.bak-*"` | Existe ≥ 1 `.bak-*` y el JSON nuevo parsea con `ConvertFrom-Json` |
 | **CA-003-14** | Contraste del tema oscuro medido | `powershell -File .\tools\medir.ps1 -Que contraste` sobre los dos paneles | Todo texto ≥ **4,5:1**, texto grande y controles ≥ **3:1**, y `solo-color=0` en todos los estados |
-| **CA-003-15** | Foco visible, teclado y etiquetas | `powershell -File .\tools\medir.ps1 -Que foco` + manual | Anillo visible en cada control, orden igual a §9.2; manual: `Tab` recorre los seis y `Esc` cierra devolviendo el foco al personaje |
+| **CA-003-15** | Foco visible, teclado y etiquetas | `powershell -File .\tools\medir.ps1 -Que foco` + manual | Anillo visible en cada control, orden igual a §9.2; manual: `Tab` recorre los siete y `Esc` cierra devolviendo el foco al personaje |
 | **CA-003-16** | El tamaño se anuncia como número | Manual + `powershell -File .\tools\medir.ps1 -Que panel -Instancia <id>` | El valor «10 cm» aparece como texto, no solo como posición del slider |
 | **CA-003-17** | Salir solo desde la bandeja; el ⋮ no tiene nada global | `powershell -File .\tools\medir.ps1 -Que panel -Instancia <id>` y luego «Salir» desde la bandeja + `Get-Process -Name CompanionPets -ErrorAction SilentlyContinue` | El panel no lista «Salir», «Añadir mascota» ni «Arrancar con Windows»; tras «Salir» desde la bandeja el comando no devuelve nada |
 
@@ -169,12 +173,12 @@ son de partida y se **re-miden con herramienta** al implementar (PT-14): un crit
 |---|---|---|---|
 | **PT-08** | Techo de 10 instancias | comando + manual | Añadir 11 → `.instancias.Count` = `10` y motivo en el panel global (CA-003-5) |
 | **PT-09** | Conversión cm ↔ proporción con cifra | comando | 10 cm → `tools\medir.ps1 -Que alto` = 378 ± 2 px; recalcular → 10 ± 0,1 (CA-003-10, CA-003-11) |
-| **PT-10** | Persistencia y escritura atómica | comando | Cinco ajustes del ⋮ + posición, reinicio, JSON con los seis valores; 60 s sin tocar → fecha sin cambios (CA-003-2, CA-003-3, CA-003-4) |
+| **PT-10** | Persistencia y escritura atómica | comando | Seis ajustes del ⋮ (incluido `nombre`) + posición, reinicio, JSON con los siete valores; 60 s sin tocar → fecha sin cambios (CA-003-2, CA-003-3, CA-003-4) |
 | **PT-14** | Contraste del tema oscuro | comando | `tools\medir.ps1 -Que contraste` → 4,5:1 / 3:1 y `solo-color=0` (CA-003-14) |
 | **PT-15** | Foco, teclado y etiquetas | comando + manual | `tools\medir.ps1 -Que foco` + `Tab`/`Esc` (CA-003-15, CA-003-16) |
 | **PT-20** | JSON corrupto se respalda y se recupera | comando | `Set-Content config.json "basura{"` → reabrir → `.bak-*` y JSON válido (CA-003-13) |
 | **PT-28** | Instancia huérfana conserva su posición | comando | Renombrar la carpeta de un pack usado, reabrir, `Get-Content config.json` → fila en `instancias_huerfanas` con su `x`/`y`; restaurar la carpeta y reabrir → vuelve |
-| **PT-29** | Campos desconocidos se conservan (Q-05) | comando | Añadir a mano `"campo_futuro": 1` en una instancia, cambiar el tamaño desde el ⋮ y releer el JSON → `campo_futuro` sigue ahí |
+| **PT-29** | Campos desconocidos se conservan (Q-05) | comando | Añadir a mano `"campo_futuro": 1` en una instancia, cambiar el tamaño desde el ⋮ y releer el JSON → `campo_futuro` sigue ahí. Comprueba la decisión cerrada el 2026-12-14: **conservar** |
 
 **Regla de cierre de esta ficha:** los CAs de contraste, foco y cm son **comando** y se pega su salida; los de
 aspecto (que el panel se vea y no tape otra mascota) son **manual**. Nada «verde» sin haberlo corrido en pc.

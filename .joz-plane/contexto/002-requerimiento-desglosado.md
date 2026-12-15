@@ -153,10 +153,10 @@ Sin red, sin cuentas, sin servidor, sin multiusuario. El pack se lee del disco l
 | D9 | Opacidad 0,3–1,0, panel opaco | **Vigente**, ahora por instancia |
 | D10 | Arrastrar vs clic | **Vigente**, por ventana/instancia |
 | D11 | Salir y cierre | **Vigente** |
-| D12 | Arranque con Windows | **Vigente**; es ajuste **global**, no por mascota |
+| D12 | Arranque con Windows | **Vigente**; es ajuste **global**, no por mascota. Mecanismo cerrado el 2026-12-14 por Jorge (Q-03): clave `Run` de HKCU (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), sin administrador y reversible |
 | D13 | Siempre encima por defecto | **Vigente** (y conmutable, ahora por instancia) |
 | D14 | Solo español | **Vigente** |
-| D15 | Cómo se verifica en pc | **Vigente** |
+| D15 | Cómo se verifica en pc | **Vigente**; ruta del proyecto cerrada el 2026-12-14 por Jorge (Q-06): `C:\Users\jorge\Documents\PJ\companion-pets` |
 | D17 | Parpadeo 3–7 s / zanahoria 20–60 s | **Cerrada por Jorge**, requisito firme |
 
 ### 2.2 Decisiones nuevas (numeradas, con recomendación)
@@ -165,7 +165,7 @@ Cada una lleva opciones y mi recomendación; ninguna se deja «abierta» en el S
 
 | # | Decisión | Opciones | Recomendación |
 | --- | --- | --- | --- |
-| **D18** | Qué identifica a una instancia | id opaco (uuid) / índice en la lista / nombre puesto por el usuario | **uuid interno** + `nombre` visible opcional. El índice se rompe al quitar una mascota del medio |
+| **D18** | Qué identifica a una instancia | id opaco (uuid) / índice en la lista / nombre puesto por el usuario | **uuid interno** + `nombre` visible opcional, **visible y editable en el panel ⋮** (cerrado el 2026-12-14 por Jorge, Q-10; la acción «centrar» se descarta). El índice se rompe al quitar una mascota del medio |
 | **D19** | **Una ventana por mascota o una ventana a pantalla completa con click-through** | **(A)** una `WebviewWindow` transparente por instancia, dimensionada al dibujo · **(B)** una sola ventana a pantalla completa que pinta todas y se hace click-through por zonas | **A**. Motivo: cada mascota es dueña de su posición, tamaño, opacidad y z-order con las APIs de ventana, quitarla es cerrar su ventana y el fallo de una no arrastra a las demás. **Coste declarado**: WebView2 abre un proceso de render por ventana (a medir, orden de 20–40 MB por mascota) y hay que resolver el hit-test de las esquinas transparentes (W3). **B** ahorra RAM por mascota pero pinta toda la pantalla en cada frame, compite con el compositor por el always-on-top completo y obliga a resolver a mano el recorte de clics de N formas: más caro de construir y más frágil |
 | **D20** | De dónde salen los packs | embebidos en el ejecutable / carpeta junto al `.exe` / `%APPDATA%\CompanionPets\packs\` | **Los dos últimos**: `packs/` junto al ejecutable para los de fábrica (Bugs) y la carpeta de usuario para los que Jorge añada después; se leen ambas, con prioridad al usuario si el `id` coincide |
 | **D21** | Esquema del `manifest.json` | mínimo libre / contrato cerrado con `format_version` | **Contrato cerrado y versionado**: `format_version`, `id`, `nombre`, `autor`, `tamano_nativo_px`, `pivote`, `acciones[]`, `personalidad`. Sin `format_version` el pack se rechaza |

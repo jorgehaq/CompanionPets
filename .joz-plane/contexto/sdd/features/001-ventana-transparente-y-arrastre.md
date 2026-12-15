@@ -31,13 +31,16 @@ comporta la ventana que contiene el dibujo.
    `WebviewWindow` con `transparent: true`, `decorations: false`, `shadow: false`, `alwaysOnTop` según
    `siempre_encima`, y `skipTaskbar: true`.
 2. **Dimensionado.** El rect de la ventana = tamaño del sprite escalado por `tamano_cm`/`proporcion_alto`
-   (ficha 003, §8.4 del SDD). Ancho = alto × (`tamano_nativo_px.base` / `tamano_nativo_px.alto`).
+   (ficha 003, §8.4 del SDD). Ancho = alto × (`tamano_nativo_px.base` / `tamano_nativo_px.alto`). El alto nunca
+   supera el **70 % del alto útil de la pantalla** (Q-09, cerrada el 2026-12-14: en 1080 px da los 20 cm; en
+   768 px baja a ~14 cm).
 3. **Colocación.** Se posiciona en `x`, `y` del monitor `monitor` (D30). Si el monitor no está conectado, se
    recoloca en el primario **conservando la posición original** en memoria.
 4. **Pintado.** El frontend pinta el sprite con fondo transparente y sin márgenes; el `body` y el `html` con
    `background: transparent`.
 5. **Hit-test.** El cascarón calcula la máscara alfa del PNG base y hace `set_ignore_cursor_events(true)` en
-   las zonas por debajo del umbral de opacidad, con una tolerancia de +N px alrededor de la silueta (Q-07).
+   las zonas por debajo del umbral de opacidad, con una tolerancia de **+4 px** alrededor de la silueta (Q-07,
+   cerrada el 2026-12-14; valor de partida que PT-23 ajusta midiendo en pc).
    El cuerpo del personaje, el ⋮ y el panel abierto quedan interactivos (RF-014).
 6. **Distinguir clic de arrastre.** `mousedown` en el cuerpo: si al soltar hay ≤ 4 px de desplazamiento y
    ≤ 250 ms, es **clic** y se abre el panel ⋮ (ficha 003); si se movió más, es **arrastre**.
@@ -98,7 +101,7 @@ implementación y es **una sola** herramienta para toda la app (§14 del SDD).
 | **PT-04** | Posición y monitor recordados por instancia | comando | Dos mascotas en monitores distintos, reinicio, `tools\medir.ps1 -Que posiciones` (CA-001-7, CA-001-8) |
 | **PT-18** | Instancia única | comando | Doble lanzamiento + `(Get-Process -Name CompanionPets).Count` → `1` (CA-001-12) |
 | **PT-17** | Salir no deja zombis | comando | `Get-Process -Name CompanionPets` vacío tras «Salir» (CA-001-14) |
-| **PT-23** | Umbrales de clic vs. arrastre y tolerancia del hit-test (Q-07) | manual | Abrir el panel con clic corto y arrastrar con clic largo en los cuatro bordes del dibujo; el umbral que falle se anota y se ajusta en `ventana`. Se cierra Q-07 |
+| **PT-23** | Umbrales de clic vs. arrastre y tolerancia del hit-test (Q-07) | manual | Abrir el panel con clic corto y arrastrar con clic largo en los cuatro bordes del dibujo; con los valores de partida aprobados el 2026-12-14 (≤ 4 px / ≤ 250 ms = clic; tolerancia +4 px) el umbral que falle se anota y se ajusta en `ventana` |
 | **PT-24** | Multi-monitor con DPI distinto (R-08) | manual | Dos pantallas de DPI distinto: arrastrar una mascota de una a otra y anotar si se deforma o salta de sitio. Si no hay dos pantallas disponibles, queda **sin verificar** |
 
 **Regla de cierre de esta ficha:** ningún CA de arriba se escribe como «verde» sin su comando y su salida en

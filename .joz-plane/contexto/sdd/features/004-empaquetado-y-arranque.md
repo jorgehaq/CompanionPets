@@ -21,14 +21,15 @@ y la entrada del registro.
 | Actor | Qué hace aquí | Qué espera |
 |---|---|---|
 | **Jorge** | Compila en pc, instala, activa el arranque con Windows, desinstala | Nada raro: un `.exe` que se ejecuta y no se cuelga al reabrir sesión |
-| **El entorno de pc** | Node LTS, Rust `msvc`, VS Build Tools (C++), WebView2 | Versiones: `(por confirmar, Q-04)` |
+| **El entorno de pc** | Node 22 LTS, Rust estable `msvc`, Visual Studio Build Tools 2022 (C++), WebView2 | Versiones cerradas el 2026-12-14 por Jorge (Q-04) |
 | **Tauri (`bundle`)** | Produce `.msi` y NSIS, copia `packs\` junto al `.exe` | Que la firma ausente no rompa la instalación |
 | **El SO (arranque, SmartScreen, antivirus)** | Lanza la app al iniciar sesión, avisa la primera vez del `.exe` sin firmar, puede marcarlo recién compilado | Que la app no dependa de permisos de administrador |
 
 ## Flujo principal
 
-1. **Preparar pc**: Node LTS, Rust con toolchain `msvc`, Visual Studio Build Tools (C++); WebView2 ya viene con
-   Windows 11. Las versiones exactas se fijan en `Q-04` en la primera tarea de implementación.
+1. **Preparar pc**: Node 22 LTS, Rust estable con toolchain `msvc`, Visual Studio Build Tools 2022 (C++);
+   WebView2 es el que trae Windows 11. Cerrado el 2026-12-14 por Jorge (Q-04); se fija «última LTS/estable»
+   al instalar en pc.
 2. **Dependencias**: `npm install` en la raíz del proyecto.
 3. **Desarrollo**: `npm run tauri dev` (recarga en caliente). Aquí se corren las fichas 001–003.
 4. **Nombre de la app** (Q-01/D29, **cerrado el 2026-12-14 por Jorge: `CompanionPets`**): arrastra
@@ -41,11 +42,12 @@ y la entrada del registro.
    5 y 10 MB (RNF-TAMANO). El instalador (`.msi`/NSIS) puede ser mayor.
 8. **Instalar** por usuario, sin administrador. SmartScreen puede avisar la primera ejecución por no ir firmado;
    el antivirus puede marcar el binario recién compilado (R-03). El aviso exacto se documenta en el README.
-9. **Arranque con Windows** (RF-028): interruptor del panel global. Mecanismo propuesto: clave `Run` de usuario
-   (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`); descartado el Programador de tareas por requerir más
-   permisos y ser más difícil de revertir. Al desactivar, la entrada **desaparece** (Q-03).
-10. **Medir RAM y CPU** con 0, 1 y 10 mascotas (PT-11, PT-12) y **escribir la terna** como cifra firme en §7
-    del SDD. Mientras no esté medida, los umbrales son «propuesta de partida» (Q-02).
+9. **Arranque con Windows** (RF-028): interruptor del panel global. Mecanismo cerrado el 2026-12-14 por Jorge
+   (Q-03): clave `Run` de HKCU (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), sin permisos de
+   administrador y reversible; al apagarlo se **borra** la entrada.
+10. **Medir RAM y CPU** con 0, 1 y 10 mascotas (PT-11, PT-12) y **confirmar la terna** en §7 del SDD. El techo
+    de diseño ya está cerrado (Q-02, 2026-12-14): base ≤ 60 MB, ≤ 40 MB por mascota, 10 mascotas ≤ 460 MB; PT-11
+    corrige la cifra si hace falta y se mantiene el criterio de no crecer más del 10 % en 8 h.
 11. **Desinstalar**: quita el programa y la entrada de arranque; `config.json` y los packs de usuario en
     `%APPDATA%` **se conservan** y así se dice en el README.
 
@@ -56,7 +58,7 @@ y la entrada del registro.
 | WebView2 Runtime ausente | El instalador **avisa y ofrece instalarlo**; no se empaqueta el runtime (~100 MB) para mantener el binario en 5–10 MB (RNF-TAMANO) |
 | SmartScreen en la primera ejecución | Es esperado y se documenta: «Más información ▸ Ejecutar de todas formas». No se promete instalación silenciosa (R-03, PT-21) |
 | Antivirus marca el `.exe` recién compilado | Se documenta; el binario no se firma en esta cadena |
-| Se desactiva el arranque con Windows | **No queda entrada huérfana** en `HKCU\…\Run` ni en el Programador de tareas (R-11, PT-19) |
+| Se desactiva el arranque con Windows | **No queda entrada huérfana** en `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (R-11, PT-19) |
 | Se renombra la app después de empaquetar | **Cerrado el 2026-12-14 por Jorge: `CompanionPets`** (D29/Q-01, antes de empaquetar; R-10) |
 | Se desinstala con mascotas puestas | `config.json` y `packs\` del usuario sobreviven; al reinstalar, las mascotas vuelven |
 | El usuario mueve el `.exe` de carpeta | Los packs de fábrica se buscan **junto al ejecutable**; mover solo el `.exe` sin `packs\` deja solo los packs de usuario. El README lo dice |
@@ -99,8 +101,8 @@ y la entrada del registro.
 | **PT-31** | El `.exe` movido de carpeta sigue arrancando | manual | Copiar el `.exe` + `packs\` a otra carpeta y ejecutarlo: arranca con el pack de fábrica. Copiar solo el `.exe`: arranca con los packs de usuario y avisa del de fábrica |
 
 **Regla de cierre de esta ficha:** ni `CA-004-1` ni ninguno de los de arriba se pueden dar por verdes desde hp:
-se corren en **pc** y se pega la salida. Los umbrales de RAM (Q-02) y el mecanismo de arranque (Q-03) se
-**cierran aquí**, con la medición delante.
+se corren en **pc** y se pega la salida. Los umbrales de RAM (Q-02) y el mecanismo de arranque (Q-03) quedaron
+**cerrados el 2026-12-14** por Jorge; PT-11 y PT-19 los confirman aquí en pc.
 
 ---
 Depende de: [001](001-ventana-transparente-y-arrastre.md) (ventanas y proceso), [003](003-configuracion-y-persistencia.md)

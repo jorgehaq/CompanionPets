@@ -2,7 +2,7 @@
 
 > Estado: **cerrado** (pasos 010–013). Las secciones 1–19 tienen cuerpo, las cinco fichas están enlazadas y
 > §16 recorre el requerimiento frase por frase con sus huecos y contradicciones cerrados. No se implementa nada
-> hasta que Jorge apruebe (§18) y cierre las incógnitas de §17. El cierre de la cadena está en §19.
+> hasta que Jorge apruebe (§18); las incógnitas de §17 quedaron cerradas el 2026-12-14. El cierre de la cadena está en §19.
 > Nombre de la app: **CompanionPets** (D29/Q-01, decidido el 2026-12-14 por Jorge). `%APPDATA%\CompanionPets\`,
 > ejecutable `CompanionPets.exe`.
 > Fuentes: [requerimiento desglosado](../002-requerimiento-desglosado.md) (actores, acciones M/U/W/P, dudas
@@ -36,17 +36,17 @@ personajes** dejó de ser un detalle de la configuración y pasó a ser dueño d
 | 004 | [empaquetado-y-arranque](features/004-empaquetado-y-arranque.md) | Build en pc, `.exe`/`.msi`, arranque con Windows, RAM con 1 y con 10 mascotas |
 | 005 | [catalogo-de-packs-de-personajes](features/005-catalogo-de-packs-de-personajes.md) | El pack como carpeta declarativa: descubrimiento, validación, rechazo con motivo, catálogo y dos packs de prueba |
 
-**Lo que quedó «(por confirmar)» y hay que decidir antes de implementar** — detalle y quién decide en §17:
+**Lo que quedó «(por confirmar)» y que Jorge cerró el 2026-12-14** — detalle y valor de cada una en §17:
 
-- **Q-02 · Los umbrales de RAM** (base, por mascota, total con 10). Salen de medir PT-11, no de estimar.
-- **Q-03 · Arranque con Windows**: clave `Run` (propuesta) o Programador de tareas.
-- **Q-04 · Versiones mínimas** de Node, Rust y WebView2 — la D16 de la cadena 001 que nunca se cerró.
-- **Q-05 · Campos desconocidos** del `config.json`: conservar (propuesta) o descartar.
-- **Q-06 · La ruta del proyecto en pc**, fuera de la SSoT.
-- **Q-07 · Umbrales de clic vs. arrastre** y tolerancia del hit-test: se ajustan midiendo en pc.
+- **Q-02 · Los umbrales de RAM** (base, por mascota, total con 10): cerrada el 2026-12-14 — base ≤ 60 MB con cero mascotas, ≤ 40 MB por mascota, 10 mascotas en reposo ≤ 460 MB (techo de diseño; PT-11 en pc corrige la cifra si hace falta).
+- **Q-03 · Arranque con Windows**: cerrada el 2026-12-14 — clave `Run` de HKCU (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), sin permisos de administrador y reversible: al apagarlo se borra la entrada.
+- **Q-04 · Versiones mínimas**: cerrada el 2026-12-14 — Node 22 LTS · Rust estable con toolchain `msvc` · Visual Studio Build Tools 2022 (C++) · WebView2 el que trae Windows 11; se fija «última LTS/estable» al instalar en pc.
+- **Q-05 · Campos desconocidos** del `config.json`: cerrada el 2026-12-14 — se conservan (una versión futura que añada un campo no pierde datos); lo comprueba PT-29.
+- **Q-06 · La ruta del proyecto en pc**, fuera de la SSoT: cerrada el 2026-12-14 — `C:\Users\jorge\Documents\PJ\companion-pets`.
+- **Q-07 · Umbrales de clic vs. arrastre** y tolerancia del hit-test: cerrada el 2026-12-14 — ≤ 4 px y ≤ 250 ms = clic; tolerancia +4 px sobre la silueta. Valores de partida, se ajustan midiendo con PT-23 en pc.
 - **Q-08 · El nombre del archivo del SDD** — cerrada en el paso 013: se conserva el slug del plan (ver §19).
-- **Q-09 · Los 20 cm en pantallas pequeñas**: si «grande» debe seguir siendo 20 cm (≈70 % del alto de 1080 px).
-- **Q-10 · Dos campos que el JSON acepta y el panel no ofrece**: `nombre` por mascota y una acción «centrar».
+- **Q-09 · Los 20 cm en pantallas pequeñas**: cerrada el 2026-12-14 — tope proporcional al 70 % del alto útil de la pantalla (en 1080 px da los 20 cm; en 768 px baja a ~14 cm).
+- **Q-10 · Dos campos que el JSON acepta y el panel no ofrece**: cerrada el 2026-12-14 — SÍ al campo `nombre` por mascota (visible y editable en el panel ⋮); NO a la acción «centrar» (se descarta).
 
 **Y lo que Jorge firma en §18**, que es la puerta real: la instancia como unidad, el nombre, la personalidad de
 Bugs como contenido del pack, el coste de la multiventana, el tamaño en cm y que «hablar» queda fuera.
@@ -78,7 +78,7 @@ del pack) y 001 (la ventana).
 | 14 | [Plan de pruebas](#14-plan-de-pruebas) | qué es comando, qué es acción manual y cómo se mide la RAM por mascota | redactado |
 | 15 | [Riesgos](#15-riesgos) | click-through y ventanas transparentes · RAM con N ventanas · always-on-top · packs mal formados · nombre a medio camino | redactado |
 | 16 | [Trazabilidad](#16-trazabilidad--frase-del-requerimiento--dónde-se-cubre) | frase del requerimiento → dónde se cubre, con huecos, descartes y contradicciones cerradas | redactado |
-| 17 | [Por confirmar](#17-por-confirmar-y-decisiones-previas-a-implementar) | las D que sigan abiertas al cierre | redactado |
+| 17 | [Por confirmar](#17-por-confirmar-y-decisiones-previas-a-implementar) | las diez incógnitas y su estado; todas cerradas | redactado |
 | 18 | [Qué revisa y aprueba Jorge](#18-qué-revisa-y-aprueba-jorge) | las decisiones que él debe firmar | redactado |
 | 19 | [Cierre de la cadena](#19-cierre-de-la-cadena) | qué se entregó, qué se conservó de la cadena 001 y qué se corrigió al ampliar el alcance | redactado |
 
@@ -197,7 +197,7 @@ acciones.
 
 **Instancias**
 - N instancias simultáneas, cada una independiente, con **techo de 10** declarado y avisado (D25).
-- Identidad por `id` opaco (uuid) más un `nombre` visible opcional (D18).
+- Identidad por `id` opaco (uuid) más un `nombre` visible opcional (D18), editable en el panel ⋮ (Q-10, cerrada el 2026-12-14).
 - Añadir mascota eligiendo personaje del catálogo; cambiar de personaje sin perder posición, tamaño ni
   opacidad (D27); quitar una mascota sin tocar a las demás.
 - Posición, monitor, tamaño, ritmo y opacidad **por instancia**; arrastrar trae al frente (D32).
@@ -209,9 +209,10 @@ acciones.
 - Arrastre 1:1 con el cursor; memoria de posición con monitor, y recolocación si el monitor desaparece (D30).
 
 **Configuración**
-- Panel **⋮ por mascota**: personaje, tamaño en cm, ritmo, opacidad, siempre encima, quitar.
+- Panel **⋮ por mascota**: nombre, personaje, tamaño en cm, ritmo, opacidad, siempre encima, quitar.
 - Panel **global mínimo** en la bandeja del sistema: añadir mascota y arrancar con Windows (D26).
-- Tamaño en cm con presets 5 / 10 / 20 y slider continuo 5–20 en pasos de 1 cm (D23, D24).
+- Tamaño en cm con presets 5 / 10 / 20 y slider continuo 5–20 en pasos de 1 cm (D23, D24); el máximo en una
+  pantalla pequeña es el 70 % de su alto útil (Q-09, cerrada el 2026-12-14).
 - Persistencia en un `config.json` versionado, con `schema_version` desde el día uno y migración documentada
   (D33), escritura atómica y respaldo del archivo corrupto.
 - Tema oscuro con contraste medido (RNF-TEMA).
@@ -243,6 +244,7 @@ acciones.
 | **Gestión avanzada de escritorios virtuales o DPI mixtos** | Se guarda monitor + x/y y se recoloca; lo que haga Windows con el DPI se acepta y se prueba, no se corrige |
 | **Límite de instancias distinto de 10, o límite configurable** | Un techo fijo y avisado es más simple y suficiente para un usuario. Se puede subir cambiando una constante, pero no se ofrece en la UI |
 | **Persistencia en base de datos o en el Registro** | Un JSON versionado es inspeccionable, respaldable y migrable. El Registro es mal sitio para configuración de usuario (solo se usa la clave `Run` para el arranque) |
+| **Acción «centrar» en el panel ⋮** | Descartada por Jorge el 2026-12-14 (Q-10): la posición se recuerda siempre (RF-016) y la app recoloca sola si el monitor desaparece |
 
 ## 4. Actores y casos de uso
 
@@ -363,7 +365,7 @@ comando o manual está en §14 y en la ficha correspondiente.
 
 | ID | Requisito | Criterio de aceptación |
 |---|---|---|
-| **RF-026** | **Panel ⋮ por mascota** con seis controles: personaje, tamaño en cm, ritmo, opacidad, siempre encima, y la acción «Quitar esta mascota». Se abre con clic corto sobre el cuerpo o con el botón ⋮. | El panel de una mascota muestra los seis controles, todos con etiqueta textual; no aparece ningún ajuste de otra mascota. |
+| **RF-026** | **Panel ⋮ por mascota** con siete controles: nombre, personaje, tamaño en cm, ritmo, opacidad, siempre encima, y la acción «Quitar esta mascota». Se abre con clic corto sobre el cuerpo o con el botón ⋮. | El panel de una mascota muestra los siete controles, todos con etiqueta textual; no aparece ningún ajuste de otra mascota. |
 | **RF-027** | **Panel global mínimo** en la bandeja del sistema con dos entradas propias: «Añadir mascota» y «Arrancar con Windows», más «Salir» (RF-032). Ningún otro ajuste. | El icono de la bandeja abre un menú con exactamente esas tres entradas —dos de ajuste y «Salir»— y desde ahí se añade una mascota. |
 | **RF-028** | **Arranque con Windows** conmutable; al activarlo se crea la entrada de inicio de sesión y al desactivarlo **desaparece**, sin dejar entrada huérfana. | Activar → reiniciar sesión → aparece. Desactivar → reiniciar sesión → no aparece y no queda entrada en el registro ni en el Programador de tareas. |
 | **RF-029** | **Cero red**: el proceso no abre conexiones salientes (ni telemetría, ni comprobación de actualizaciones, ni fuentes remotas). | `Get-NetTCPConnection` filtrado por el PID de la app durante 5 min → cero conexiones salientes establecidas. |
@@ -411,14 +413,14 @@ con la arquitectura multiventana (D19) el consumo depende del número de instanc
 La meta se expresa como **base + N × por-mascota**, con la suma de todos los procesos de la app (principal +
 un proceso de render de WebView2 por ventana):
 
-| Punto | Qué se mide | Objetivo propuesto |
+| Punto | Qué se mide | Objetivo (Q-02, cerrada el 2026-12-14) |
 |---|---|---|
 | `base` | App viva con **0 mascotas** (solo bandeja) | ≤ 60 MB |
-| `por-mascota` | `(total_10 − total_0) / 10` — la misma fórmula que usa PT-11 | ≈ 20–40 MB (estimación de D19) |
-| Meta operativa | **10 mascotas** (techo) en reposo | 60 + 10 × (20…40) = **260–460 MB**; el objetivo firme lo fija PT-11 (Q-02) |
+| `por-mascota` | `(total_10 − total_0) / 10` — la misma fórmula que usa PT-11 | ≤ 40 MB |
+| Meta operativa | **10 mascotas** (techo) en reposo | ≤ 460 MB |
 
-Los tres números son **propuesta de partida, no umbral aprobado**: se fijan con la primera medición en pc
-(PT-11) y después se escriben aquí como cifra firme. `(por confirmar: umbrales definitivos los fija Jorge.)`
+Estos tres números son el **techo de diseño**, cerrado por Jorge el 2026-12-14 (Q-02): quedan firmes tras la
+medición PT-11 en pc, que corrige la cifra si hace falta.
 
 Además: **sin crecimiento sostenido en 8 h** de uso (proceso estable, sin fugas). Si al medir el consumo con
 10 mascotas se pasa de lo razonable para una máquina de 16 GB, la palanca es el número de instancias, no la
@@ -533,8 +535,8 @@ Un único archivo, **siempre con `schema_version`** (D33). Nombre de carpeta **C
 - Se escribe al cambiar un valor en un panel, al soltar un arrastre, al añadir o quitar una mascota y al salir.
   **Nunca en cada frame.** Se agrupa con un retardo corto (≈ 300 ms) para que mover un slider no escriba cien
   veces.
-- **Campos desconocidos** al reescribir: se **conservan** (tolerancia a versiones futuras). `(por confirmar:
-  D18 de la cadena 001 sigue sin cerrar; mientras tanto, conservar.)`
+- **Campos desconocidos** al reescribir: se **conservan** (tolerancia a versiones futuras). Cerrado por Jorge
+  el 2026-12-14 (Q-05); lo comprueba PT-29.
 - **Archivo corrupto**: no se borra. Se renombra a `config.json.bak-<timestamp>`, se generan defaults y se sigue
   (RF-031).
 - **Sin permisos de escritura**: la app funciona en memoria esa sesión y avisa **una vez** en el panel global.
@@ -634,6 +636,8 @@ fórmula; el resultado tiene que volver a dar 10 ± 0,1 cm. Si no vuelve, la con
   respeta es «ocupa esta fracción de la pantalla». El ⋮ de esa mascota muestra el cm resultante.
 - **20 cm en una pantalla de 1080 px es el 70 % del alto.** No es un error de la conversión: es lo que pidió el
   requerimiento («grande hasta 20»). Se avisa en el propio slider con el valor y en §15 (R-07).
+- **En pantallas pequeñas el tope es proporcional** (Q-09, cerrada el 2026-12-14): el tamaño máximo es el 70 %
+  del alto útil de la pantalla; en 1080 px da los 20 cm y en 768 px baja a ~14 cm.
 - **La escala de Windows (125 %, 150 %) no se aplica dos veces.** El alto útil se toma en píxeles lógicos del
   área de trabajo del monitor, y el escalado del PNG usa el factor del SO una sola vez.
 
@@ -648,7 +652,8 @@ son las tres superficies con las que Jorge interactúa y el contrato entre front
   **fondo transparente**, sin decoración ni sombra.
 - Toda la silueta del personaje es **zona de arrastre**; el resto de la ventana es **click-through** (RF-014).
 - **Clic vs. arrastre:** si el botón se suelta con ≤ 4 px de desplazamiento y en ≤ 250 ms, es clic y abre el
-  panel; si se mueve más, es arrastre. Los umbrales se ajustan en la primera prueba en pc.
+  panel; si se mueve más, es arrastre. Valores de partida (Q-07, cerrada el 2026-12-14: ≤ 4 px / ≤ 250 ms y
+  tolerancia +4 px sobre la silueta); se ajustan midiendo con PT-23 en pc.
 - **⋮** en la esquina superior derecha del personaje: visible al pasar el ratón y siempre con el panel abierto.
 - **Con el panel abierto la ventana crece** hasta contenerlo (personaje + 280 px de panel) y vuelve al rect del
   dibujo al cerrarlo. La superficie añadida no es click-through: es el panel. Con el panel cerrado, el rect de
@@ -662,6 +667,7 @@ Un panel compacto (propuesta: 280 px de ancho) anclado junto al personaje de **e
 
 | Control | Tipo | Rango / valores | Efecto |
 |---|---|---|---|
+| Nombre | campo de texto | libre, ≤ 40 caracteres; vacío → `null` | Nombre visible de esa mascota (Q-10, cerrada el 2026-12-14: **sí** al `nombre` visible y editable en el ⋮). Vacío muestra el `nombre` del pack |
 | Personaje | selector con miniatura | todos los packs válidos | Cambia el dibujo y las acciones; conserva posición, tamaño y opacidad (RF-010) |
 | Tamaño | slider + presets **5 · 10 · 20** | 5–20 cm, paso 1 cm | Escala el personaje en vivo; el valor se anuncia en cm (RF-017) |
 | Ritmo | segmentado | Lento · Normal · Rápido | Escala los intervalos de las acciones de esa mascota (RF-020) |
@@ -673,6 +679,7 @@ Estados de cada control: normal, hover, activo, foco, deshabilitado y error (p. 
 texto en `--error`. `Esc` cierra el panel y devuelve el foco al personaje.
 
 **Lo que el ⋮ NO tiene** (porque es global): arrancar con Windows, añadir mascota, salir. Están en la bandeja.
+La acción «centrar» está **descartada** (Q-10, cerrada el 2026-12-14): no se añade al ⋮.
 
 ### 9.3 Panel global — bandeja del sistema (D26)
 
@@ -941,6 +948,7 @@ verificar desde hp. Las rutas de esta sección son de **pc**.
 
 | Qué | Ruta en pc |
 |---|---|
+| Raíz del proyecto (Q-06, cerrada el 2026-12-14) | `C:\Users\jorge\Documents\PJ\companion-pets\` |
 | Código del frontend | `<proyecto>\src\` |
 | Cascarón Rust | `<proyecto>\src-tauri\` |
 | Configuración de Tauri | `<proyecto>\src-tauri\tauri.conf.json` |
@@ -950,8 +958,9 @@ verificar desde hp. Las rutas de esta sección son de **pc**.
 | Datos de usuario | `%APPDATA%\CompanionPets\config.json` y `%APPDATA%\CompanionPets\packs\` |
 | Herramienta de medición | `<proyecto>\tools\medir.ps1` (se escribe en la primera tarea de implementación) |
 
-**Requisitos en pc:** Node.js LTS, Rust (toolchain `msvc`), Visual Studio Build Tools (C++), WebView2 (viene
-con Windows 11). Versiones exactas: `(por confirmar, D16 de la cadena 001)`.
+**Requisitos en pc:** Node 22 LTS, Rust estable con toolchain `msvc`, Visual Studio Build Tools 2022 (C++),
+WebView2 (el que trae Windows 11). Cerrado por Jorge el 2026-12-14 (Q-04); se fija «última LTS/estable» al
+instalar en pc.
 
 **Comandos de referencia** (PowerShell, desde la raíz del proyecto):
 
@@ -968,10 +977,9 @@ powershell -File .\tools\medir.ps1 -Que ram -Mascotas 10
 **Instalación:** por usuario, sin administrador; datos en `%APPDATA%\CompanionPets\`. **Firma:** ninguna;
 SmartScreen puede avisar la primera ejecución y el antivirus puede marcar un binario recién compilado (R-03).
 
-**Arranque con Windows:** se activa desde el panel global (RF-028). Mecanismo concreto: clave `Run` del
-registro de usuario (`HKCU\…\CurrentVersion\Run`) — descartado el Programador de tareas por requerir más
-permisos y ser más difícil de revertir. `(por confirmar: D12 de la cadena 001 nunca se cerró; la clave `Run` es
-la propuesta y solo se da por buena cuando se pruebe que desactivarla no deja entrada.)`
+**Arranque con Windows:** se activa desde el panel global (RF-028). Mecanismo cerrado por Jorge el 2026-12-14
+(Q-03): clave `Run` de HKCU (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), sin permisos de
+administrador y reversible: al apagarlo se borra la entrada.
 
 **Desinstalación:** quita el programa y la entrada de arranque; el `config.json` y los packs de usuario en
 `%APPDATA%` **se conservan**, y se dice en el README.
@@ -999,12 +1007,12 @@ haberlo corrido en pc**; lo que no se pueda probar se marca «sin verificar», n
 | **PT-07** | Pack roto no tumba la app | comando | Copiar una carpeta con `manifest.json` inválido → `Get-Process -Name CompanionPets` responde y el panel global muestra el motivo `PK-0x` |
 | **PT-08** | Techo de 10 instancias | comando + manual | Añadir 11 → `(Get-Content "$env:APPDATA\CompanionPets\config.json" \| ConvertFrom-Json).instancias.Count` → `10`, y el panel global dice el motivo |
 | **PT-09** | Conversión cm ↔ proporción con cifra | comando | Poner 10 cm, `tools\medir.ps1 -Que alto -Instancia <id>` → 378 ± 2 px en pantalla de 1080 px útiles; recalcular cm → 10 ± 0,1 |
-| **PT-10** | Persistencia y escritura atómica | comando | Cambiar los cinco ajustes del ⋮ y mover la mascota, reiniciar → `(Get-Content …).instancias` con los **seis valores** (personaje, tamaño, ritmo, opacidad, siempre encima, posición); esperar 60 s sin tocar nada → la fecha de modificación del JSON no cambia |
+| **PT-10** | Persistencia y escritura atómica | comando | Cambiar los seis ajustes del ⋮ (nombre, personaje, tamaño, ritmo, opacidad, siempre encima) y mover la mascota, reiniciar → `(Get-Content …).instancias` con los **siete valores**; esperar 60 s sin tocar nada → la fecha de modificación del JSON no cambia |
 | **PT-11** | **RAM por número de mascotas** | comando | `tools\medir.ps1 -Que ram -Mascotas 0`, `-Mascotas 1` y `-Mascotas 10` → suma de `WorkingSet64` de todos los procesos de la app; se escribe la terna `base` / `+9` / `total` en §7 |
 | **PT-12** | CPU en reposo con 10 mascotas | comando | `Get-Counter '\Process(CompanionPets*)\% Processor Time'` durante 60 s → media ≤ 3 % |
 | **PT-13** | Ejecutable 5–10 MB | comando | `(Get-Item .\src-tauri\target\release\CompanionPets.exe).Length / 1MB` → entre 5 y 10 |
 | **PT-14** | Contraste del tema oscuro | comando | `tools\medir.ps1 -Que contraste` sobre los dos paneles → mínimo 4,5:1 en texto normal y 3:1 en texto grande y controles; `solo-color=0` en los estados |
-| **PT-15** | Foco, teclado y etiquetas | comando + manual | `tools\medir.ps1 -Que foco` → anillo visible en cada control y orden igual a §9.2; manual: `Tab` recorre los seis controles y `Esc` cierra |
+| **PT-15** | Foco, teclado y etiquetas | comando + manual | `tools\medir.ps1 -Que foco` → anillo visible en cada control y orden igual a §9.2; manual: `Tab` recorre los siete controles y `Esc` cierra |
 | **PT-16** | Cero red | comando | `tools\medir.ps1 -Que red -Minutos 5` → cero conexiones salientes del proceso |
 | **PT-17** | Salir no deja zombis | comando | Salir → `Get-Process -Name CompanionPets -ErrorAction SilentlyContinue` → no devuelve nada; tampoco icono en la bandeja |
 | **PT-18** | Instancia única | comando | Lanzar dos veces → `(Get-Process -Name CompanionPets).Count` → `1` |
@@ -1012,7 +1020,7 @@ haberlo corrido en pc**; lo que no se pueda probar se marca «sin verificar», n
 | **PT-20** | JSON corrupto se respalda y se recupera | comando | `Set-Content config.json "basura{"` → reabrir → existe ≥ 1 `.bak-*` y el JSON nuevo es válido |
 | **PT-21** | Aviso de antivirus/SmartScreen | manual | Instalar en pc limpio y anotar el aviso exacto la primera vez; se documenta en el README |
 | **PT-22** | Desinstalar conserva la configuración | manual | Desinstalar → no queda entrada de arranque; `%APPDATA%\CompanionPets\config.json` sigue existiendo |
-| **PT-23** | Umbrales de clic vs. arrastre y tolerancia del hit-test (Q-07) | manual | Abrir el ⋮ con clic corto y arrastrar con clic largo en los cuatro bordes del dibujo; el umbral que falle se ajusta en `ventana` y se cierra Q-07 |
+| **PT-23** | Umbrales de clic vs. arrastre y tolerancia del hit-test (Q-07) | manual | Abrir el ⋮ con clic corto y arrastrar con clic largo en los cuatro bordes del dibujo; con los valores de partida aprobados (≤ 4 px / ≤ 250 ms, tolerancia +4 px) el umbral que falle se anota y se ajusta en `ventana` |
 | **PT-24** | Multi-monitor con DPI distinto (R-08) | manual | Dos pantallas de DPI distinto: arrastrar una mascota de una a otra y anotar si se deforma o salta de sitio. Sin dos pantallas, queda **sin verificar** |
 | **PT-25** | Sprite sheets coherentes entre poses (R-09) | comando | `tools\medir.ps1 -Que sprites -Pack packs\bugs-bunny` → ancho = `ancho_pose × frames`, alto igual en todos los sprites y esquina con alfa 0 |
 | **PT-26** | El ritmo escala solo su instancia | comando | `tools\medir.ps1 -Que eventos -Instancia <id> -Segundos 60` con dos mascotas a ritmos distintos → sube/baja en una y la otra conserva su cuenta |
@@ -1026,7 +1034,7 @@ haberlo corrido en pc**; lo que no se pueda probar se marca «sin verificar», n
 | **PT-34** | Catálogo sin descartados y con miniatura | comando + manual | `tools\medir.ps1 -Que catalogo` y abrir «Añadir mascota» en la bandeja → los descartados no aparecen (RF-003) |
 | **PT-35** | La instancia es la unidad: dos del mismo personaje, con valores distintos | comando | Crear dos instancias de `bugs-bunny`, poner una a 5 cm y otra a 15 cm en sitios distintos, reabrir → `tools\medir.ps1 -Que instancias` imprime dos filas con `id` distintos y cada una con sus valores (RF-008) |
 | **PT-36** | Independencia entre instancias: ritmo, opacidad y siempre encima no se contagian | comando | Con tres mascotas, cambiar ritmo y opacidad de la primera y apagar su «siempre encima» → `tools\medir.ps1 -Que instancias` muestra la primera con los valores nuevos y las otras dos intactos (RF-007, RF-019, RF-021) |
-| **PT-37** | Los dos paneles tienen lo suyo y nada más | comando + manual | `tools\medir.ps1 -Que panel -Instancia <id>` → seis controles del ⋮ y ningún ajuste global; `tools\medir.ps1 -Que bandeja` → «Añadir mascota», «Arrancar con Windows», «Salir» y nada más (RF-026, RF-027) |
+| **PT-37** | Los dos paneles tienen lo suyo y nada más | comando + manual | `tools\medir.ps1 -Que panel -Instancia <id>` → siete controles del ⋮ (incluido nombre) y ningún ajuste global; `tools\medir.ps1 -Que bandeja` → «Añadir mascota», «Arrancar con Windows», «Salir» y nada más (RF-026, RF-027) |
 | **PT-38** | ~400 líneas por archivo (RNF-ESTRUCTURA) | comando | `Get-ChildItem .\src,.\src-tauri\src -Recurse -Include *.ts,*.tsx,*.rs \| ForEach-Object { [pscustomobject]@{ F=$_.FullName; N=(Get-Content $_).Count } } \| Where-Object { $_.N -gt 400 }` → no imprime ningún archivo. Es del proyecto entero, no de una ficha |
 | **PT-39** | La opacidad es del personaje, no del panel | comando | Bajar una instancia a 0,35 y correr `tools\medir.ps1 -Que alpha -Instancia <id> -Panel abierto` → el personaje con alfa ≈ 0,35 y el panel con alfa 1,0 (RF-021) |
 
@@ -1049,12 +1057,12 @@ haya dos pantallas), PT-31 y la parte visual de cualquier medición que se haga 
 | ID | Riesgo | Prob. | Impacto | Mitigación |
 |---|---|---|---|---|
 | **R-01** | La transparencia se ve negra o con borde fantasma según drivers y tarjeta gráfica | Media | Alto | Probarlo en pc desde el primer día con un rectángulo de prueba; plan B: ventana con recorte por región o color clave |
-| **R-02** | El click-through por píxel no es exacto y la mascota se «come» clics de lo que hay debajo (o no deja pulsarla) | Media | Alto | El hit-test se resuelve en el cascarón con la máscara alfa del PNG de la base; **umbral de tolerancia + N px** alrededor de la silueta, ajustable. Probar con el navegador debajo desde la primera tarea de la ficha 001 |
+| **R-02** | El click-through por píxel no es exacto y la mascota se «come» clics de lo que hay debajo (o no deja pulsarla) | Media | Alto | El hit-test se resuelve en el cascarón con la máscara alfa del PNG de la base; **tolerancia de +4 px** alrededor de la silueta (Q-07, cerrada el 2026-12-14), ajustable. Probar con el navegador debajo desde la primera tarea de la ficha 001 |
 | **R-03** | Antivirus/SmartScreen marca el `.exe` sin firmar | Media | Medio | Documentar el aviso (PT-21); no prometer instalación silenciosa |
 | **R-04** | La RAM se dispara con N ventanas: 10 procesos de render son la diferencia entre 60 MB y 260–460 MB | **Alta** | Alto | Es el riesgo central de D19. Medir con 1 y con 10 **antes** de dar la cadena por buena (PT-11) y, si el total no es aceptable, reabrir D19 hacia la ventana única |
 | **R-05** | «Siempre encima» no gana a apps a pantalla completa exclusiva (juegos, vídeo) | Alta | Bajo | Aceptado como límite del SO; se documenta en el README |
 | **R-06** | Un pack mal formado impide arrancar o deja una mascota invisible | Media | Alto | Validación estricta con motivo (`PK-01`…`PK-10`), descarte sin bloquear (RF-002) y la instancia huérfana conservada en `instancias_huerfanas` |
-| **R-07** | Los cm engañan: 20 cm es el 70 % de una pantalla de 1080 px y en un monitor pequeño la mascota no cabe | Media | Medio | El ⋮ muestra el cm resultante; el tamaño se guarda como proporción (no se sale de la pantalla) y se recorta al 95 % del alto útil |
+| **R-07** | Los cm engañan: 20 cm es el 70 % de una pantalla de 1080 px y en un monitor pequeño la mascota no cabe | Media | Medio | El ⋮ muestra el cm resultante; el tamaño se guarda como proporción y el máximo es el 70 % del alto útil de la pantalla (Q-09, cerrada el 2026-12-14: en 1080 px da los 20 cm; en 768 px baja a ~14 cm) |
 | **R-08** | Multi-monitor: el DPI distinto por pantalla descoloca o deforma al personaje | Media | Medio | Guardar monitor + x/y y la proporción; probar con dos pantallas de DPI distinto; si no se puede probar, marcar «sin verificar» |
 | **R-09** | Los sprites generados con IA no son coherentes entre poses (el personaje «salta» al cambiar de acción) | Media | Alto | Un solo set generado a la vez, mismas dimensiones y pivote fijo; revisar el sprite sheet antes de animar (ficha 002) |
 | **R-10** | El nombre de la app no estaba cerrado y se empaqueta con él: renombrar después obliga a migrar carpeta y clave del registro | Media | Medio | **Cerrada el 2026-12-14 por Jorge: CompanionPets** (D29/Q-01). D29 se decidió antes del empaquetado (§17) |
@@ -1143,7 +1151,7 @@ que se descartó con su motivo y §16.4 las contradicciones que este paso encont
 | Sprites «generados con IA» | Fuera: no es función de la app | El motor reproduce packs; producir el dibujo es trabajo del autor del pack (R-09 vigila la coherencia) |
 | SVG/CSS como forma de dibujo | Descartado en D2 | Un SVG/CSS da un icono plano que respira, no la caricatura (§2, ficha 002) |
 | Editor de sprites o tienda de packs | §3.2 | Otra app y otro producto |
-| Nombre libre por mascota (D18) | Campo `nombre` aceptado en el JSON, **sin control en esta entrega** (§8.1, Q-10) | No lo pidió el encargo; el ⋮ ya tiene seis controles y cada uno cuesta panel y prueba |
+| Nombre libre por mascota (D18) | Campo `nombre` **visible y editable en el panel ⋮** (Q-10, cerrada el 2026-12-14). La acción «centrar» queda descartada | La acción «centrar» es un botón sin uso en el ⋮; el nombre sí se pidió en D18 |
 
 ### 16.4 Contradicciones encontradas y cerradas en este paso
 
@@ -1155,7 +1163,7 @@ que se descartó con su motivo y §16.4 las contradicciones que este paso encont
 | «Interactivos: el cuerpo y el ⋮» | RF-014 no mencionaba el panel | RF-014: cuerpo, ⋮ **y el panel abierto** |
 | Cálculo de la RAM por mascota | RNF-RAM dividía entre 9; el detalle de PT-11, entre 10 | Una sola fórmula: `(total_10 − total_0) / 10`, coherente con `base + N × por-mascota` (PT-11) |
 | 10 mascotas «≤ 400 MB» con 60 + 10 × (20–40) | La suma da 260–460 MB | Se escribe el intervalo real y el objetivo se fija con PT-11 (Q-02); §18 actualizado |
-| «Seis ajustes persistidos» cambiando «los seis controles» del ⋮ | El sexto control es «Quitar», que no se cambia | Los seis valores persistidos son **cinco del ⋮ + la posición**; CA-003-2 y PT-10 lo dicen así |
+| «Seis ajustes persistidos» cambiando «los seis controles» del ⋮ | El sexto control es «Quitar», que no se cambia | Los valores persistidos son los **controles editables del ⋮ + la posición** (con el `nombre` de Q-10, siete); CA-003-2 y PT-10 lo dicen así |
 | `instancias_huerfanas` se usaba pero no existía en el esquema | RF-016, PT-28, R-06 y la ficha 003 la citaban; §8.1 no la declaraba | Añadida al `config.json` de §8.1 (esquema, ejemplo y tabla de validación) y a la de la ficha 003 |
 | El ritmo en el manifest de ejemplo | La ficha 002 escribía `rápido` con tilde como valor del JSON | Valores del JSON sin tilde (`lento` · `normal` · `rapido`); la tilde es solo de la etiqueta en pantalla |
 | La guía de lectura numeraba mal | `003-como-leer-el-sdd.md` mandaba a «§5 RF → §6 RNF → §15 qué apruebas» | Corregido a §6 RF → §7 RNF → §17 por confirmar → §18 qué apruebas |
@@ -1166,15 +1174,15 @@ que se descartó con su motivo y §16.4 las contradicciones que este paso encont
 | # | Qué falta | Quién decide | Cuándo |
 |---|---|---|---|
 | **Q-01** | **Nombre definitivo de la app** (D29) — **CERRADA el 2026-12-14 por Jorge: `CompanionPets`**, con `%APPDATA%\CompanionPets\`, `CompanionPets.exe` y la clave del registro | **Jorge** | Cerrada |
-| **Q-02** | Umbrales definitivos de **RAM** (`base`, `por-mascota`, total con 10) | Jorge, con la medición de PT-11 | Al cerrar la ficha 004 |
-| **Q-03** | Mecanismo de **arranque con Windows**: clave `Run` (propuesta) frente a Programador de tareas | Jorge, con la prueba de PT-19 | Ficha 004 |
-| **Q-04** | **Versiones** de Node, Rust y WebView2 mínimas (D16 de la cadena 001, nunca cerrada) | Jorge / el entorno de pc | Primera tarea de implementación |
-| **Q-05** | **Campos desconocidos** del `config.json`: conservar (propuesta) o descartar (D18 de la cadena 001) | Jorge | Ficha 003 |
-| **Q-06** | **Ruta del proyecto en pc** (D15 de la cadena 001): dónde vive el código, fuera de la SSoT | Jorge | Primera tarea de implementación |
-| **Q-07** | **Umbrales de clic vs. arrastre** (≤ 4 px / ≤ 250 ms) y **tolerancia del hit-test** (+N px) | se ajustan midiendo en pc | Ficha 001 |
+| **Q-02** | **Umbrales de RAM** (`base`, `por-mascota`, total con 10) — **CERRADA el 2026-12-14 por Jorge: base ≤ 60 MB con cero mascotas; ≤ 40 MB por mascota; 10 mascotas en reposo ≤ 460 MB.** Es el techo de diseño y queda firme tras la medición PT-11 en pc (que corrige la cifra si hace falta). Se mantiene el criterio de estabilidad ya escrito (no crecer más del 10 % en 8 h) | **Jorge** | Cerrada |
+| **Q-03** | Mecanismo de **arranque con Windows** — **CERRADA el 2026-12-14 por Jorge: clave `Run` de HKCU (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`).** Sin permisos de administrador y reversible: al apagarlo se borra la entrada | **Jorge** | Cerrada |
+| **Q-04** | **Versiones mínimas** de Node, Rust y WebView2 — **CERRADA el 2026-12-14 por Jorge: Node 22 LTS · Rust estable con toolchain `msvc` · Visual Studio Build Tools 2022 (C++) · WebView2 el que trae Windows 11.** Se fija «última LTS/estable» al instalar en pc | **Jorge** | Cerrada |
+| **Q-05** | **Campos desconocidos** del `config.json` — **CERRADA el 2026-12-14 por Jorge: CONSERVAR** (una versión futura que añada un campo no pierde datos). Lo comprueba PT-29 | **Jorge** | Cerrada |
+| **Q-06** | **Ruta del proyecto en pc** — **CERRADA el 2026-12-14 por Jorge: `C:\Users\jorge\Documents\PJ\companion-pets`** | **Jorge** | Cerrada |
+| **Q-07** | **Umbrales de clic vs. arrastre** y **tolerancia del hit-test** — **CERRADA el 2026-12-14 por Jorge: ≤ 4 px y ≤ 250 ms = clic; tolerancia +4 px sobre la silueta.** Valores de partida, se ajustan midiendo con PT-23 en pc | **Jorge** | Cerrada |
 | **Q-08** | **Nombre del archivo del SDD**: sigue arrastrando el slug del plan (`008-convertir-el-sdd-de-una-mascota-bugs-bu.md`). **Cerrada en el paso 013**: se conserva el nombre. Renombrarlo rompe los enlaces de cinco fichas, de `003-como-leer-el-sdd.md`, de `002-requerimiento-desglosado.md` y de la obra de la cadena 001, sin ganar nada; el título del documento ya dice qué es. Es una decisión por defecto y se puede tumbar: si Jorge quiere otro nombre, es un `git mv` más un `grep -rl` de barrido | Jorge (solo si quiere otro nombre) | Cerrada |
-| **Q-09** | **Los 20 cm en pantallas pequeñas**: si en un monitor de 1080 px útiles «grande» debe seguir siendo 20 cm (70 % del alto) o recortarse a un máximo proporcional | **Jorge** | Al aprobar el SDD (§18) |
-| **Q-10** | **Dos campos que el JSON acepta y el panel no ofrece**: `nombre` por mascota (D18) y una acción «centrar» que sustituiría a «recordar posición». Hoy no hay control para ninguno; el ⋮ tiene seis y no se toca sin su palabra (§16.3) | **Jorge** | Al aprobar el SDD (§18). Si dice que sí, es una tarea de la ficha 003 |
+| **Q-09** | **Los 20 cm en pantallas pequeñas** — **CERRADA el 2026-12-14 por Jorge: tope proporcional al 70 % del alto útil de la pantalla** (en 1080 px da los 20 cm; en 768 px baja a ~14 cm) | **Jorge** | Cerrada |
+| **Q-10** | **Dos campos que el JSON acepta y el panel no ofrece** — **CERRADA el 2026-12-14 por Jorge: SÍ al campo `nombre` por mascota (visible y editable en el panel ⋮); NO a la acción «centrar» (se descarta)** | **Jorge** | Cerrada |
 
 **Cerradas y no se reabren en esta cadena:** D1 (Tauri), D2 (sprites PNG), D17 (parpadeo 3–7 s / 120 ms,
 zanahoria 20–60 s / 1–2 s), D19 (ventana por mascota), D20 (dos rutas de packs), D21 (contrato cerrado),
@@ -1182,6 +1190,16 @@ D22 (acciones genéricas), D23 (cm + proporción), D24 (presets + slider), D25 (
 D27 (cambio de personaje desde el ⋮), D28 (hablar documentado, no implementado), D30 (monitor + x/y),
 D31 (validación de packs de terceros), D32 (arrastrar trae al frente), D33 (`schema_version` desde el día uno),
 D29 (nombre de la app: **CompanionPets**, decidido el 2026-12-14).
+
+**Aprobaciones de Jorge del 2026-12-14 (cierre de las ocho incógnitas que quedaron):**
+- **Q-02 · RAM:** base ≤ 60 MB con cero mascotas · ≤ 40 MB por mascota · 10 mascotas en reposo ≤ 460 MB (techo de diseño; PT-11 corrige la cifra si hace falta).
+- **Q-03 · Arranque con Windows:** clave `Run` de HKCU (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`); sin administrador y reversible.
+- **Q-04 · Versiones mínimas:** Node 22 LTS · Rust estable con toolchain `msvc` · Visual Studio Build Tools 2022 (C++) · WebView2 el de Windows 11.
+- **Q-05 · Campos desconocidos del `config.json`:** se conservan (PT-29).
+- **Q-06 · Ruta del proyecto en pc:** `C:\Users\jorge\Documents\PJ\companion-pets`.
+- **Q-07 · Clic vs. arrastre y hit-test:** ≤ 4 px y ≤ 250 ms = clic; tolerancia +4 px sobre la silueta (partida; PT-23 ajusta).
+- **Q-09 · 20 cm en pantallas pequeñas:** tope proporcional al 70 % del alto útil (1080 px → 20 cm; 768 px → ~14 cm).
+- **Q-10 · Nombre y «centrar»:** SÍ al campo `nombre` visible y editable en el ⋮; NO a la acción «centrar» (descartada).
 
 ## 18. Qué revisa y aprueba Jorge
 
@@ -1194,12 +1212,12 @@ de estos.
 2. **El nombre de la app** (Q-01) — **cerrada el 2026-12-14 por Jorge: `CompanionPets`.** Ya no se firma: queda firme.
 3. **La personalidad de Bugs, ahora como contenido del pack.** Las cifras no cambian (D17); lo que se aprueba
    es que pasen a estar en un `manifest.json` en lugar de en el código.
-4. **El coste de la multiventana (D19).** Una ventana por mascota, con ~20–40 MB por mascota y un techo de 10:
-   entre 260 y 460 MB en reposo en el peor caso (§7 RNF-RAM; el objetivo firme lo fija la medición PT-11). Se
+4. **El coste de la multiventana (D19).** Una ventana por mascota, con ≤ 40 MB por mascota y un techo de 10:
+   ≤ 460 MB en reposo en el peor caso (§7 RNF-RAM; techo de diseño Q-02, cerrado el 2026-12-14). Se
    aprueba el coste **o** se cambia de arquitectura aquí, no después.
-5. **El tamaño en cm y su trampa** (Q-09): 5 / 10 / 20 cm con 20 cm = 70 % del alto de una pantalla de 1080 px,
-   y el cm cambiando al mover la mascota entre monitores de distinta resolución. Es deliberado y hay que
-   firmarlo.
+5. **El tamaño en cm y su trampa** (Q-09, cerrada el 2026-12-14): 5 / 10 / 20 cm con 20 cm = 70 % del alto de
+   una pantalla de 1080 px, tope proporcional al 70 % del alto útil (en 768 px baja a ~14 cm), y el cm cambiando
+   al mover la mascota entre monitores de distinta resolución. Es deliberado y hay que firmarlo.
 6. **Que «hablar» queda fuera** (D28): se documenta el hueco y no se construye. Si él esperaba algo funcionando
    en la primera entrega, se aclara ahora.
 
@@ -1253,7 +1271,8 @@ personaje».
 texto aprobado de las fichas 001–004 más allá de lo que el cambio de alcance volvía falso. No se creó la vista
 previa: la app todavía no arranca.
 
-**Lo que falta para implementar.** Las diez incógnitas de §17 (dos cerradas: Q-08 aquí y Q-10 esperando su
-palabra) y los seis puntos de §18. Con eso firmado, el orden natural de implementación es **005** (el contrato
-del pack y su validación, que todo lo demás consume) → **001** (la ventana) → **002** (las acciones) →
-**003** (la configuración) → **004** (el empaquetado y la medición de RAM, que fija Q-02).
+**Lo que falta para implementar.** Las diez incógnitas de §17 quedaron **cerradas**: Q-08 en el paso 013 y las
+otras nueve el 2026-12-14 por Jorge (Q-01 y las ocho de este paso). Con los seis puntos de §18 firmados, el
+orden natural de implementación es **005** (el contrato del pack y su validación, que todo lo demás consume) →
+**001** (la ventana) → **002** (las acciones) → **003** (la configuración) → **004** (el empaquetado y la
+medición de RAM, que confirma el techo de Q-02).
