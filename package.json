@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "node scripts/test-packs.mjs",
     "tauri": "tauri",
+    "posttauri": "node scripts/copiar-packs.mjs",
     "sprites": "node scripts/generar-sprites.mjs"
   },
   "dependencies": {

@@ -3,6 +3,7 @@
 
 use crate::config::{Almacen, Config, Instancia};
 use crate::instancias::{self, MonitorInfo};
+use crate::runtime::{self, DatosRuntime, RuntimeArchivo};
 use crate::ventana::{self, Mascara};
 use packs_core::{Catalogo, PackCatalogo, PackDescartado, PackValido};
 use serde::Serialize;
@@ -97,6 +98,27 @@ impl EstadoApp {
         }
     }
 
+    /// Publica la instantánea de diagnóstico (eventos, respiración, panel, bandeja) en runtime.json.
+    pub fn publicar_runtime(&self, app: &AppHandle, datos: Option<(&str, DatosRuntime)>) {
+        let Some(ruta) = runtime::ruta_runtime() else { return };
+        let mut archivo = std::fs::read_to_string(&ruta)
+            .ok()
+            .and_then(|t| serde_json::from_str::<RuntimeArchivo>(&t).ok())
+            .unwrap_or_default();
+        if let Some((id, d)) = datos {
+            // Solo instancias vivas: una quitada en vuelo no se resucita en la instantánea (CA-002-11).
+            if self.almacen.config().instancias.iter().any(|i| i.id == id) {
+                archivo.instancias.insert(id.to_string(), runtime::desde_datos(&d));
+            }
+        }
+        if let Some(b) = app.try_state::<crate::bandeja::EstadoBandeja>() {
+            if let Ok(bandeja) = b.runtime.lock() {
+                archivo.bandeja = bandeja.clone();
+            }
+        }
+        let _ = runtime::escribir(&ruta, &archivo);
+    }
+
     /// Guarda y, si falla la escritura, avisa una vez por sesión (§8.1).
     fn guardar(&self) {
         if let Err(e) = self.almacen.marcar() {
@@ -174,6 +196,7 @@ fn crear(app: &AppHandle, state: &EstadoApp, personaje: &str) -> Result<Instanci
     let inst = state.almacen.modificar(|cfg| instancias::alta(cfg, personaje, &monitores, ancho_dibujo as i32, alto_dibujo as i32))?;
     ventana::crear_ventana(app, &inst, &pack).map_err(|e| format!("no se pudo crear la ventana: {e}"))?;
     state.guardar_ya();
+    crate::bandeja::refrescar(app, state.almacen.config().instancias.len());
     Ok(inst)
 }
 
@@ -193,6 +216,16 @@ pub fn quitar_instancia(app: AppHandle, state: State<'_, EstadoApp>, id: String)
         let _ = ventana.destroy();
     }
     state.guardar_ya();
+    state.publicar_runtime(&app, None);
+    if let Some(ruta) = runtime::ruta_runtime() {
+        if let Ok(t) = std::fs::read_to_string(&ruta) {
+            if let Ok(mut archivo) = serde_json::from_str::<RuntimeArchivo>(&t) {
+                archivo.instancias.remove(&id);
+                let _ = runtime::escribir(&ruta, &archivo);
+            }
+        }
+    }
+    crate::bandeja::refrescar(&app, state.almacen.config().instancias.len());
     // Si era la última, la app sigue viva con la bandeja (D26).
     Ok(state.almacen.config())
 }
@@ -216,7 +249,7 @@ pub fn set_personaje(app: AppHandle, state: State<'_, EstadoApp>, id: String, pe
     Ok(inst)
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn set_tamano_cm(app: AppHandle, state: State<'_, EstadoApp>, id: String, tamano_cm: f64) -> Result<TamanoDto, String> {
     let monitores = state.monitores(app);
     let alto_util = state
@@ -289,6 +322,38 @@ pub fn hit_test(app: AppHandle, state: State<'_, EstadoApp>, id: String, x: f64,
 pub fn iniciar_arrastre(app: AppHandle, id: String) -> Result<(), String> {
     ventana::traer_al_frente_ventana(&app, &id);
     Ok(())
+}
+
+/// `set_arranque` (§9.4): aplica al SO (HKCU Run) y devuelve el estado REAL tras reconciliar.
+#[tauri::command]
+pub fn set_arranque(app: AppHandle, state: State<'_, EstadoApp>, activar: bool) -> Result<bool, String> {
+    let real = match crate::arranque::aplicar(activar) {
+        Ok(real) => real,
+        Err(motivo) => {
+            // Reconciliación: lo que diga el SO es lo que queda en config y en el interruptor.
+            let real = crate::arranque::leer_so();
+            state.almacen.modificar(|cfg| cfg.arranque_con_windows = real);
+            let _ = state.almacen.vaciar();
+            state.avisar(format!("arranque con Windows: {motivo}; el interruptor volvió a {real}"));
+            crate::bandeja::refrescar(&app, state.almacen.config().instancias.len());
+            return Err(motivo);
+        }
+    };
+    state.almacen.modificar(|cfg| cfg.arranque_con_windows = real);
+    let _ = state.almacen.vaciar();
+    crate::bandeja::refrescar(&app, state.almacen.config().instancias.len());
+    Ok(real)
+}
+
+/// Instantánea viva de una instancia (Web → cascarón) para `runtime.json` y `medir.ps1`.
+/// El cascarón añade el rect real de la ventana y del dibujo: la Web no puede ver la geometría física.
+#[tauri::command]
+pub fn informar_runtime(app: AppHandle, state: State<'_, EstadoApp>, id: String, mut datos: DatosRuntime) {
+    if let Some(rects) = ventana::rects_runtime(&app, &id) {
+        datos.rect_ventana = Some(rects.0);
+        datos.rect_dibujo = Some(rects.1);
+    }
+    state.publicar_runtime(&app, Some((&id, datos)));
 }
 
 // ---------- Salida ----------

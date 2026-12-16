@@ -14,6 +14,23 @@ body {
   height: 100%;
 }
 
+/* En Tauri la ventana es el dibujo (abajo) más, si el panel está abierto, el panel arriba a la derecha. */
+.ventana-instancia {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+
+.ventana-instancia .panel {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  max-height: calc(100vh - 16px);
+}
+
 /* --- Modo demo (navegador): una franja de escritorio simbólica --- */
 .demo-escritorio {
   position: fixed;
@@ -48,12 +65,20 @@ body {
   position: relative;
   display: inline-block;
   line-height: 0;
+  --opacidad-mascota: 1;
 }
 
 /* El cuerpo es la zona de arrastre: mano abierta; sin -webkit-app-region (§9.1). */
 .cuerpo {
+  position: relative;
   cursor: grab;
   touch-action: none;
+  outline: none;
+}
+
+.cuerpo:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
 }
 
 .cuerpo.arrastrando {
@@ -63,17 +88,34 @@ body {
 /* El sprite se recorta al frame 0 del PNG (una fila de F frames, §11) */
 .sprite-vista {
   display: block;
+  position: relative;
   background-repeat: no-repeat;
   background-position: 0 0;
   image-rendering: auto;
   pointer-events: none;
 }
 
+/* Capas del motor de acciones: base, loops no-base y la acción puntual en curso. */
+.sprite-vista .capa {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sprite-vista .capa[hidden] {
+  display: none;
+}
+
 /* Respiración D17: ±2 px con periodo 4 s, solo CSS (sin rAF, RF-025) */
 @media (prefers-reduced-motion: no-preference) {
-  .sprite-vista.respira {
-    animation: respirar 4s ease-in-out infinite;
+  .sprite-vista.respira[data-respiracion="on"] {
+    animation: respirar var(--respira-periodo, 4s) ease-in-out infinite;
   }
+}
+
+/* «Reducir animaciones» (Windows o `data-respiracion="off"`) apaga solo la respiración. */
+.sprite-vista.respira[data-respiracion="off"] {
+  animation: none;
 }
 
 @keyframes respirar {
@@ -82,15 +124,11 @@ body {
     transform: translateY(0);
   }
   50% {
-    transform: translateY(-2px);
+    transform: translateY(calc(-1 * var(--respira-amplitud, 2px)));
   }
 }
 
 /* La opacidad va solo sobre el sprite, nunca sobre el panel (RF-021) */
-.mascota {
-  --opacidad-mascota: 1;
-}
-
 .mascota .sprite-vista {
   opacity: var(--opacidad-mascota);
 }
@@ -124,30 +162,36 @@ body {
 /* --- Panel ⋮ (280 px, §9.2) --- */
 .panel {
   position: absolute;
-  top: 40px;
+  top: 8px;
   right: calc(-280px - 8px);
   width: 280px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   background: var(--fondo);
   border: 1px solid var(--borde);
   border-radius: 8px;
-  padding: 12px;
+  padding: 8px 10px;
   font-size: var(--fs-sm);
   line-height: 1.35;
   color: var(--texto);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
   user-select: text;
+  pointer-events: auto;
+  scrollbar-color: var(--borde-control) transparent;
+  scrollbar-width: thin;
 }
 
 .panel[hidden] {
   display: none;
 }
 
+
 .panel-cabecera {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 4px;
 }
 
 .panel-titulo {
@@ -174,7 +218,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px 0;
+  padding: 4px 0;
   border-top: 1px solid var(--borde);
 }
 
@@ -189,6 +233,127 @@ body {
   font-family: var(--mono);
   font-size: var(--fs-sm);
   color: var(--texto);
+}
+
+.panel-campo,
+.panel-select {
+  font: inherit;
+  font-size: var(--fs-base);
+  color: var(--texto);
+  background: var(--superficie);
+  border: 1px solid var(--borde-control);
+  border-radius: 6px;
+  padding: 4px 6px;
+  width: 100%;
+}
+
+.panel-campo:hover,
+.panel-select:hover {
+  border-color: var(--acento);
+}
+
+.panel-select option {
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+.panel-miniatura {
+  width: 28px;
+  height: 36px;
+  object-fit: contain;
+  align-self: flex-start;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: 4px;
+  padding: 2px;
+}
+
+.panel-slider {
+  width: 100%;
+  accent-color: var(--acento);
+}
+
+.panel-presets,
+.panel-segmentado {
+  display: flex;
+  gap: 4px;
+}
+
+.panel-presets button,
+.panel-segmentado button {
+  flex: 1;
+  padding: 3px 6px;
+  font-size: var(--fs-sm);
+  color: var(--texto);
+  background: var(--superficie);
+  border: 1px solid var(--borde-control);
+  border-radius: 6px;
+}
+
+.panel-presets button[aria-pressed="true"],
+.panel-segmentado button[aria-checked="true"] {
+  border-color: var(--acento);
+  color: var(--acento);
+  font-weight: 600;
+}
+
+.panel-presets button[aria-pressed="true"]::before,
+.panel-segmentado button[aria-checked="true"]::before {
+  content: "✓ ";
+}
+
+.panel-interruptor {
+  align-self: flex-start;
+  color: var(--texto);
+  background: var(--superficie);
+  border-color: var(--borde-control);
+}
+
+.panel-interruptor[aria-checked="true"] {
+  border-color: var(--acento);
+  color: var(--acento);
+}
+
+.panel-interruptor[aria-checked="true"]::before {
+  content: "● ";
+}
+
+.panel-interruptor[aria-checked="false"]::before {
+  content: "○ ";
+}
+
+.panel-peligro {
+  align-self: flex-start;
+  color: var(--error);
+  background: var(--superficie);
+  border-color: var(--error);
+}
+
+.panel-peligro:hover {
+  border-color: var(--error);
+  background: var(--superficie-alta);
+}
+
+.panel-confirmacion {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--borde-control);
+  border-radius: 6px;
+  background: var(--superficie);
+}
+
+.panel-confirmacion[hidden] {
+  display: none;
+}
+
+.panel-confirmacion-texto {
+  margin: 0 0 8px;
+  color: var(--texto);
+}
+
+.panel-confirmacion-acciones {
+  display: flex;
+  gap: 6px;
 }
 
 .panel-nota {
@@ -233,4 +398,24 @@ body {
   75% {
     content: "...";
   }
+}
+
+/* Scrollbar oscuro completo (RNF-TEMA) */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--fondo);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--borde-control);
+  border: 2px solid var(--fondo);
+  border-radius: 6px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--texto-tenue);
 }

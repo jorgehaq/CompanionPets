@@ -9,14 +9,12 @@ pintada por WebView2). No hay servidor, ni `localhost`, ni red.
 
 ## Estado del repositorio (2026-12-15)
 
-**Esqueleto del lote 1 escrito** (plan `021`). Ya existen `package.json`, `src/` (modo demo en
-navegador y modo Tauri), `src-tauri/` (cascarón Rust con `config`, `ventana`, `comandos`,
-`bandeja` y el crate puro `packs-core`), `packs/bugs-bunny/` con `manifest.json`,
-`sprites/base.png` y `scripts/generar-sprites.mjs`, `scripts/test-packs.mjs` y
-`tools/medir.ps1` (esqueleto: solo `instancias` lee `config.json`; el resto responde
-«sin implementar en lote 1»). Los lotes 2 y 3 (`002-nucleo-packs-ventana.md`,
-`003-interfaz-empaquetado.md`) completan validación PK-01…PK-10, motor de acciones, paneles,
-bandeja y empaquetado.
+**Los tres lotes escritos** (plan `021`): `src/` (modo demo en navegador y modo Tauri) con motor
+de acciones (`animacion.ts`, `animacion-frames.ts`, `eventos.ts`), panel ⋮ de 7 controles
+(`panel.ts`, `panel-ui.ts`, `panel-tipos.ts`) y tema oscuro; `src-tauri/` con `config`, `ventana`,
+`comandos`, `bandeja` (3 entradas), `arranque` (HKCU `Run`), `runtime` (diagnóstico) y el crate
+puro `packs-core`; `packs/` (`bugs-bunny` de fábrica y `shrek-donkey` de prueba); `tools/medir.ps1`
+con todas las ramas; y `scripts/` (sprites, runner de packs, copia de `packs\` a `target\release`).
 
 En hp: `npm install`, `npm run build`, `npm run dev -- --port <p> --host 0.0.0.0` (vista demo en
 navegador) y `npm run test -- packs` (cargo en `~/.cargo/bin`, sin Tauri). Tauri y
@@ -31,10 +29,10 @@ navegador) y `npm run test -- packs` (cargo en `~/.cargo/bin`, sin Tauri). Tauri
 
 ## Requisitos en pc (Q-04)
 
-- Node 22 LTS
-- Rust estable con toolchain `msvc`
-- Visual Studio Build Tools 2022 (C++)
-- WebView2 (el que trae Windows 11)
+- Node 22 LTS (`node --version` → v22.x)
+- Rust estable con toolchain `msvc` (`rustup show` → `msvc`; `rustup target list --installed`)
+- Visual Studio Build Tools 2022 con la carga de trabajo C++ (`cl` en el Prompt de VS)
+- WebView2 (el que trae Windows 11; si falta, el instalador lo avisa y ofrece instalarlo)
 
 ## Cómo arrancar (PowerShell, desde la raíz del proyecto en pc)
 
@@ -77,20 +75,40 @@ npm run dev -- --port 5173 --host 0.0.0.0
 
 ## Instalación y SmartScreen
 
-La app se distribuye **sin firma digital**. La primera vez que se ejecuta, Windows SmartScreen
-muestra un aviso («Windows protegió tu PC»); para continuar hay que pulsar **«Más información»** y
-luego **«Ejecutar de todas formas»**. El antivirus puede marcar el binario recién compilado; es
-esperable en un build sin firma. No hay instalación silenciosa.
+La app se distribuye **sin firma digital**. La primera vez que se ejecuta, **SmartScreen** muestra
+un aviso («Windows protegió tu PC»); para continuar hay que pulsar **«Más información» ▸
+«Ejecutar de todas formas»**. El antivirus puede marcar el binario recién compilado; es esperable
+en un build sin firma. No hay instalación silenciosa.
 
 La instalación es por usuario, sin administrador. El instalador pone el `.exe` y `packs\` de
 fábrica, y no toca `%APPDATA%\CompanionPets\packs\`. Al desinstalar se quita el programa y la
 entrada de arranque, pero **se conservan** `config.json` y los packs de usuario en `%APPDATA%`.
+Una actualización sobre una instalación existente conserva el `config.json` y los packs del usuario
+y reemplaza los de fábrica.
+
+**Límites conocidos:** con una app a pantalla completa exclusiva (juego o vídeo) «Siempre encima»
+puede ceder; es límite del SO (R-05) y no se fuerza. La app **no abre ninguna conexión de red**
+(RF-029): ni `localhost`, ni servidor, ni telemetría; `-Que red` lo comprueba.
+
+### El `.exe` movido de carpeta (PT-31)
+
+Los packs de fábrica se buscan **junto al ejecutable**. Copiar el `.exe` y su carpeta `packs\` a
+otra carpeta arranca con el pack de fábrica; copiar solo el `.exe` deja únicamente los packs de
+usuario de `%APPDATA%\CompanionPets\packs\` y avisa de que falta el de fábrica.
+
+### Emparejar `packs\` tras `npm run tauri build`
+
+Si Tauri 2 deja los packs solo como recurso empaquetado, `npm run posttauri` (script
+`scripts/copiar-packs.mjs`) copia `packs\` a `src-tauri\target\release\packs\` para los CA-004-4.
+Se comprueba con `Get-ChildItem .\src-tauri\target\release\packs -Directory`.
 
 ## Arranque con Windows
 
-Se activa desde el icono de la bandeja («Arrancar con Windows»): crea una entrada en
-`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` con la ruta del `.exe`. Al desactivarlo, la
-entrada se borra. No requiere administrador.
+Se activa desde el icono de la bandeja («Arrancar con Windows»): crea la entrada `CompanionPets` en
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` con la ruta del `.exe` entre comillas. Al
+desactivarlo, la entrada se **borra** (no queda huérfana ni en `Run` ni en el Programador de
+tareas). No requiere administrador; si no hay permiso de escritura, el interruptor se revierte y
+avisa en la bandeja. Al arrancar, la app reconcilia `config.json` con la entrada real del SO.
 
 ## Packs
 

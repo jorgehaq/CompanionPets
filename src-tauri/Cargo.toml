@@ -23,6 +23,10 @@ tauri-plugin-single-instance = "2"
 dirs = "6"
 packs-core = { path = "crates/packs-core" }
 
+[target.'cfg(windows)'.dependencies]
+# Entrada `Run` de HKCU para «Arrancar con Windows» (RF-028, Q-03).
+winreg = "0.56"
+
 [workspace]
 members = ["crates/packs-core"]
 

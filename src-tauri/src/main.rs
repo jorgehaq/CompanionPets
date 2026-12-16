@@ -1,11 +1,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod arranque;
 mod bandeja;
 mod comandos;
 mod config;
 mod config_validacion;
 mod instancias;
 mod packs;
+mod runtime;
 mod ventana;
 
 use comandos::EstadoApp;
@@ -34,6 +36,8 @@ fn main() {
             for a in &catalogo.avisos {
                 avisos.push(a.mensaje.clone());
             }
+            // 2b. Arranque con Windows: el SO manda; config se reconcilia al arrancar (RF-028).
+            cfg.arranque_con_windows = arranque::leer_so();
             // 3. Reconciliación: filas sin pack → huérfanas; huérfanas cuyo pack volvió → instancias.
             instancias::reconciliar_huerfanas(&mut cfg, &ids_validos, &mut avisos);
             // Config nuevo (sin archivo) → una instancia del pack de fábrica centrada.
@@ -88,6 +92,8 @@ fn main() {
             comandos::set_opacidad,
             comandos::set_siempre_encima,
             comandos::set_posicion,
+            comandos::set_arranque,
+            comandos::informar_runtime,
             comandos::abrir_panel,
             comandos::cerrar_panel,
             comandos::hit_test,

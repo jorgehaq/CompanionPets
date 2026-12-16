@@ -23,6 +23,8 @@ const TOPE_ALTO: f64 = 0.70;
 /// Reserva del panel ⋮ (§9.2): 280 px de panel + 8 px de separación.
 pub const PANEL_ANCHO: u32 = 280;
 pub const PANEL_GAP: u32 = 8;
+/// Alto mínimo de la ventana con el panel abierto: los 7 controles caben sin scroll a 100 %.
+pub const PANEL_ALTO: u32 = 522;
 /// Tolerancia del hit-test alrededor de la silueta (Q-07).
 const TOLERANCIA_PX: f64 = 4.0;
 /// Alfa mínimo (0–255) para considerar un píxel «cuerpo».
@@ -45,6 +47,20 @@ pub fn ancho_ventana(ancho_dibujo: u32, panel_abierto: bool) -> u32 {
     } else {
         ancho_dibujo
     }
+}
+
+/// Alto total de la ventana: el dibujo, o el alto del panel si es mayor y está abierto.
+pub fn alto_ventana(alto_dibujo: u32, panel_abierto: bool) -> u32 {
+    if panel_abierto {
+        alto_dibujo.max(PANEL_ALTO)
+    } else {
+        alto_dibujo
+    }
+}
+
+/// Posición de la ventana al crecer hacia arriba: el dibujo queda donde estaba (esquina inferior).
+fn y_ventana(pose_y: i32, alto_dibujo: u32, alto_total: u32) -> i32 {
+    pose_y + alto_dibujo as i32 - alto_total as i32
 }
 
 /// Máscara alfa del sprite base (sprite sheet: se usa solo la primera poses).
@@ -168,6 +184,7 @@ pub fn crear_ventana(app: &AppHandle, inst: &Instancia, pack: &PackValido) -> ta
         .build()?;
     let _ = ventana.set_size(PhysicalSize::new(ancho, alto));
     let _ = ventana.set_position(PhysicalPosition::new(pose.x, pose.y));
+    // La opacidad va solo sobre la capa del sprite (`--opacidad-mascota`); el panel es opaco (RF-021).
     let _ = ventana.set_ignore_cursor_events(true);
     let _ = ventana.show();
     registrar_mascara(app, &inst.id, pack);
@@ -183,8 +200,9 @@ pub fn aplicar_instancia(app: &AppHandle, inst: &Instancia, pack: &PackValido) {
     let (ancho, alto) = rect_para(inst, pack, alto_util);
     let pose = instancias::pose_efectiva(inst, &monitores, ancho as i32, alto as i32);
     let abierto = app.try_state::<EstadoApp>().map(|e| e.panel_abierto(&inst.id)).unwrap_or(false);
-    let _ = ventana.set_size(PhysicalSize::new(ancho_ventana(ancho, abierto), alto));
-    let _ = ventana.set_position(PhysicalPosition::new(pose.x, pose.y));
+    let alto_total = alto_ventana(alto, abierto);
+    let _ = ventana.set_size(PhysicalSize::new(ancho_ventana(ancho, abierto), alto_total));
+    let _ = ventana.set_position(PhysicalPosition::new(pose.x, y_ventana(pose.y, alto, alto_total)));
     let _ = ventana.set_always_on_top(inst.siempre_encima);
     registrar_mascara(app, &inst.id, pack);
 }
@@ -203,7 +221,10 @@ pub fn redimensionar_para_panel(app: &AppHandle, id: &str, abierto: bool) -> Opt
     let alto_util = instancias::alto_util_de(&inst.monitor, &monitores);
     let (ancho, alto) = rect_para(&inst, pack, alto_util);
     if let Some(ventana) = app.get_webview_window(&etiqueta_ventana(id)) {
-        let _ = ventana.set_size(PhysicalSize::new(ancho_ventana(ancho, abierto), alto));
+        let pose = instancias::pose_efectiva(&inst, &monitores, ancho as i32, alto as i32);
+        let alto_total = alto_ventana(alto, abierto);
+        let _ = ventana.set_size(PhysicalSize::new(ancho_ventana(ancho, abierto), alto_total));
+        let _ = ventana.set_position(PhysicalPosition::new(pose.x, y_ventana(pose.y, alto, alto_total)));
         let _ = ventana.set_ignore_cursor_events(!abierto);
     }
     estado.marcar_panel(id, abierto);
@@ -219,7 +240,7 @@ pub fn aplicar_hit_test(estado: &EstadoApp, app: &AppHandle, id: &str, x: f64, y
     let alto_util = instancias::alto_util_de(&inst.monitor, &monitores);
     let (ancho_dibujo, alto_dibujo) = rect_para(inst, pack, alto_util);
     let interactivo = if estado.panel_abierto(id) && x >= ancho_dibujo as f64 {
-        x <= (ancho_dibujo + PANEL_ANCHO + PANEL_GAP) as f64 && y >= 0.0 && y <= alto_dibujo as f64
+        x <= (ancho_dibujo + PANEL_ANCHO + PANEL_GAP) as f64 && y >= 0.0 && y <= alto_ventana(alto_dibujo, true) as f64
     } else {
         match estado.mascaras.lock().ok().and_then(|m| m.get(id).cloned()) {
             Some(mascara) => mascara.es_cuerpo(x, y, ancho_dibujo, alto_dibujo),
@@ -319,6 +340,40 @@ pub fn traer_al_frente(app: &AppHandle) {
             let _ = ventana.set_always_on_top(true);
         }
     }
+}
+
+/// `set_opacidad` NO toca la ventana: la opacidad vive en la capa del sprite (`--opacidad-mascota`)
+/// para que el panel ⋮ conserve alfa 1,0 (RF-021). El frontend repinta el valor que devuelve IPC.
+
+/// Rect real de la ventana de la instancia y rect del dibujo (píxeles físicos convertidos a
+/// lógicos con la escala del SO): alimenta `runtime.json` para `-Que rect`, `-Que alto` y `-Que posiciones`.
+pub fn rects_runtime(app: &AppHandle, id: &str) -> Option<(crate::runtime::RectRuntime, crate::runtime::RectRuntime)> {
+    let estado = app.try_state::<EstadoApp>()?;
+    let inst = estado.almacen.config().instancias.into_iter().find(|i| i.id == id)?;
+    let pack = estado.catalogo.validos.iter().find(|p| p.id == inst.personaje)?;
+    let ventana = app.get_webview_window(&etiqueta_ventana(id))?;
+    let escala = ventana.scale_factor().unwrap_or(1.0);
+    let pos = ventana.outer_position().ok()?;
+    let tam = ventana.inner_size().ok()?;
+    let monitores = monitores_de(app);
+    let alto_util = instancias::alto_util_de(&inst.monitor, &monitores);
+    let (ancho_dibujo, alto_dibujo) = rect_para(&inst, pack, alto_util);
+    let logico = |v: i32| (v as f64 / escala).round() as i32;
+    let ventana_rect = crate::runtime::RectRuntime {
+        x: logico(pos.x),
+        y: logico(pos.y),
+        ancho: (tam.width as f64 / escala).round() as u32,
+        alto: (tam.height as f64 / escala).round() as u32,
+    };
+    let abierto = estado.panel_abierto(id);
+    let alto_total = alto_ventana(alto_dibujo, abierto);
+    let dibujo_rect = crate::runtime::RectRuntime {
+        x: logico(pos.x),
+        y: logico(pos.y) + (alto_total as i32 - alto_dibujo as i32),
+        ancho: ancho_dibujo,
+        alto: alto_dibujo,
+    };
+    Some((ventana_rect, dibujo_rect))
 }
 
 /// Mapa vacío de máscaras; existe para que `EstadoApp` lo cree sin depender de este módulo.
