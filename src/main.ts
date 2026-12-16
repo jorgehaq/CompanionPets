@@ -189,10 +189,7 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
           cerrarPanel: async () => void (await invocar("cerrar_panel", { id: actual.id })),
           setPosicion: async (x, y, monitor) => invocar<Instancia>("set_posicion", { id: actual.id, x, y, monitor }),
           iniciarArrastre: async () => void (await invocar("iniciar_arrastre", { id: actual.id })),
-          startDragging: async () => {
-            const { getCurrentWindow } = await import("@tauri-apps/api/window");
-            await getCurrentWindow().startDragging();
-          },
+          soltarArrastre: async () => void (await invocar("soltar_arrastre", { id: actual.id })),
           poseActual: async () => {
             const { getCurrentWindow, currentMonitor } = await import("@tauri-apps/api/window");
             const ventana = getCurrentWindow();

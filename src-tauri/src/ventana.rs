@@ -94,7 +94,11 @@ impl Mascara {
     /// Punto interactivo dentro del dibujo escalado a `(ancho_dibujo, alto_dibujo)`, con
     /// tolerancia de `TOLERANCIA_PX` (4 px) alrededor de la silueta.
     pub fn es_cuerpo(&self, x: f64, y: f64, ancho_dibujo: u32, alto_dibujo: u32) -> bool {
-        if self.ancho == 0 || self.alto == 0 || ancho_dibujo == 0 || alto_dibujo == 0 {
+        if self.ancho == 0 || self.alto == 0 {
+            // Sin PNG no hay máscara: todo el dibujo responde para no dejar la mascota inalcanzable.
+            return x >= 0.0 && y >= 0.0 && x <= ancho_dibujo as f64 && y <= alto_dibujo as f64;
+        }
+        if ancho_dibujo == 0 || alto_dibujo == 0 {
             return false;
         }
         // Coordenada en píxeles del sprite (frame 0): una fila de frames, solo se usa el primero.
@@ -277,6 +281,13 @@ pub fn iniciar_sonda_hit_test(app: &AppHandle) {
             .collect();
         for (etiqueta, ventana) in ventanas {
             let Some(id) = id_de_etiqueta(&etiqueta).map(str::to_string) else { continue };
+            if let Some((ox, oy)) = estado.offset_arrastre(&id) {
+                if let Ok(cursor) = ventana.cursor_position() {
+                    let _ = ventana.set_position(PhysicalPosition::new((cursor.x - ox).round() as i32, (cursor.y - oy).round() as i32));
+                }
+                let _ = ventana.set_ignore_cursor_events(false);
+                continue;
+            }
             let Ok(cursor) = ventana.cursor_position() else { continue };
             let Ok(pos) = ventana.outer_position() else { continue };
             let Ok(tam) = ventana.inner_size() else { continue };

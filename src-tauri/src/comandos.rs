@@ -42,6 +42,8 @@ pub struct EstadoApp {
     pub avisos: Mutex<Vec<String>>,
     pub mascaras: Mutex<HashMap<String, Arc<Mascara>>>,
     paneles: Mutex<HashSet<String>>,
+    /// Offset cursor–ventana de cada mascota mientras se arrastra: el cascarón mueve la ventana.
+    arrastres: Mutex<HashMap<String, (f64, f64)>>,
     saliendo: Mutex<bool>,
 }
 
@@ -53,8 +55,25 @@ impl EstadoApp {
             avisos: Mutex::new(avisos),
             mascaras: Mutex::new(ventana::mapa_vacio()),
             paneles: Mutex::new(HashSet::new()),
+            arrastres: Mutex::new(HashMap::new()),
             saliendo: Mutex::new(false),
         }
+    }
+
+    pub fn iniciar_arrastre_de(&self, id: &str, ox: f64, oy: f64) {
+        if let Ok(mut a) = self.arrastres.lock() {
+            a.insert(id.to_string(), (ox, oy));
+        }
+    }
+
+    pub fn terminar_arrastre(&self, id: &str) {
+        if let Ok(mut a) = self.arrastres.lock() {
+            a.remove(id);
+        }
+    }
+
+    pub fn offset_arrastre(&self, id: &str) -> Option<(f64, f64)> {
+        self.arrastres.lock().ok().and_then(|a| a.get(id).copied())
     }
 
     pub fn panel_abierto(&self, id: &str) -> bool {
@@ -317,10 +336,21 @@ pub fn hit_test(app: AppHandle, state: State<'_, EstadoApp>, id: String, x: f64,
     ventana::aplicar_hit_test(&state, &app, &id, x, y)
 }
 
-/// Arrastre nativo: trae la ventana al frente de las demás mascotas sin persistir orden (D32).
+/// Arrastre movido por el cascarón: guarda el offset cursor–ventana y la sube al frente (D32).
 #[tauri::command]
-pub fn iniciar_arrastre(app: AppHandle, id: String) -> Result<(), String> {
+pub fn iniciar_arrastre(app: AppHandle, state: State<'_, EstadoApp>, id: String) -> Result<(), String> {
+    if let Some(ventana) = app.get_webview_window(&ventana::etiqueta_ventana(&id)) {
+        if let (Ok(cursor), Ok(pos)) = (ventana.cursor_position(), ventana.outer_position()) {
+            state.iniciar_arrastre_de(&id, cursor.x - pos.x as f64, cursor.y - pos.y as f64);
+        }
+    }
     ventana::traer_al_frente_ventana(&app, &id);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn soltar_arrastre(state: State<'_, EstadoApp>, id: String) -> Result<(), String> {
+    state.terminar_arrastre(&id);
     Ok(())
 }
 

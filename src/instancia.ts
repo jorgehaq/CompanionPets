@@ -1,5 +1,5 @@
 // Gestos del cuerpo de la mascota (ficha 001, CA-001-5/6): clic corto abre el ⋮; moverse arrastra.
-// El arrastre es nativo (`startDragging`); al soltar se persiste x/y/monitor con `set_posicion`.
+// El arrastre lo mueve el cascarón (`iniciar_arrastre` → sonda); al soltar se persiste x/y/monitor con `set_posicion`.
 
 import type { Instancia } from "./tipos";
 
@@ -18,7 +18,7 @@ export interface PuenteInstancia {
   cerrarPanel(): Promise<void>;
   setPosicion(x: number, y: number, monitor: string): Promise<Instancia>;
   iniciarArrastre(): Promise<void>;
-  startDragging(): Promise<void>;
+  soltarArrastre(): Promise<void>;
   poseActual(): Promise<PoseVentana>;
 }
 
@@ -56,7 +56,6 @@ export function conectarGesto(
     superficie.classList.add("arrastrando");
     try {
       await puente.iniciarArrastre();
-      await puente.startDragging();
     } catch {
       actual.arrastrando = false;
       superficie.classList.remove("arrastrando");
@@ -85,6 +84,7 @@ export function conectarGesto(
     superficie.releasePointerCapture?.(ev.pointerId);
     const decision = decidirAlSoltar(actual, ev.clientX, ev.clientY, performance.now());
     if (decision === "arrastre") {
+      await puente.soltarArrastre().catch(() => {});
       try {
         const pose = await puente.poseActual();
         await puente.setPosicion(pose.x, pose.y, pose.monitor);
@@ -100,8 +100,10 @@ export function conectarGesto(
   };
 
   const alCancelar = (): void => {
+    const era = gesto?.arrastrando === true;
     gesto = null;
     superficie.classList.remove("arrastrando");
+    if (era) void puente.soltarArrastre().catch(() => {});
   };
 
   superficie.addEventListener("pointerdown", alBajar);
@@ -123,7 +125,7 @@ export function puenteDemo(inst: Instancia): PuenteInstancia {
     cerrarPanel: async () => {},
     setPosicion: async (x, y, monitor) => ({ ...inst, x, y, monitor }),
     iniciarArrastre: async () => {},
-    startDragging: async () => {},
+    soltarArrastre: async () => {},
     poseActual: async () => ({ x: inst.x, y: inst.y, monitor: inst.monitor }),
   };
 }

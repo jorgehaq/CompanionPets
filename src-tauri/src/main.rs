@@ -98,6 +98,7 @@ fn main() {
             comandos::cerrar_panel,
             comandos::hit_test,
             comandos::iniciar_arrastre,
+            comandos::soltar_arrastre,
             comandos::salir
         ])
         .on_window_event(|window, event| {
