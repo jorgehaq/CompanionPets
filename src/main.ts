@@ -104,14 +104,6 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
   sprite.setAttribute("role", "img");
   cuerpo.appendChild(sprite);
   mascota.appendChild(cuerpo);
-
-  const boton = document.createElement("button");
-  boton.type = "button";
-  boton.className = "boton-panel";
-  boton.setAttribute("aria-expanded", "false");
-  boton.setAttribute("aria-controls", `panel-${actual.id}`);
-  boton.textContent = "⋮";
-  mascota.appendChild(boton);
   raiz.appendChild(mascota);
 
   const ajustarDibujo = (): void => {
@@ -121,7 +113,6 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
     sprite.style.width = `${ancho}px`;
     sprite.style.height = `${alto}px`;
     sprite.setAttribute("aria-label", nombreVisible(actual, pack));
-    boton.setAttribute("aria-label", `Abrir panel de ${nombreVisible(actual, pack)}`);
     mascota.style.setProperty("--opacidad-mascota", String(actual.opacidad));
   };
   ajustarDibujo();
@@ -233,20 +224,17 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
     alQuitar,
     alCambiar: () => publicarRuntime(),
     alCerrar: () => {
-      boton.setAttribute("aria-expanded", "false");
-      boton.setAttribute("aria-label", `Abrir panel de ${nombreVisible(actual, pack)}`);
       cuerpo.focus();
       void puentes.instancia.cerrarPanel().catch(() => {});
     },
   });
 
   const abrirPanel = (): void => {
-    boton.setAttribute("aria-expanded", "true");
-    boton.setAttribute("aria-label", "Cerrar panel");
     panel.abrir();
     void puentes.instancia.abrirPanel().catch(() => {});
   };
-  boton.addEventListener("click", () => {
+  cuerpo.addEventListener("contextmenu", (ev) => {
+    ev.preventDefault();
     if (panel.estaAbierto()) panel.cerrar();
     else abrirPanel();
   });

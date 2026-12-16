@@ -190,7 +190,7 @@ pub fn alta_desde_bandeja(app: &AppHandle, state: &EstadoApp, personaje: &str) -
 
 fn crear(app: &AppHandle, state: &EstadoApp, personaje: &str) -> Result<Instancia, String> {
     let pack = state.pack(personaje).ok_or_else(|| format!("pack inválido o inexistente: {personaje}"))?;
-    let monitores = state.monitores(app);
+    let monitores = state.monitores(&app);
     let alto_util = instancias::alto_util_de("", &monitores);
     let (ancho_dibujo, alto_dibujo) = ventana::rect_para(&crate::config_validacion::instancia_por_defecto(0, 0, "", alto_util), &pack, alto_util);
     let inst = state.almacen.modificar(|cfg| instancias::alta(cfg, personaje, &monitores, ancho_dibujo as i32, alto_dibujo as i32))?;
@@ -251,7 +251,7 @@ pub fn set_personaje(app: AppHandle, state: State<'_, EstadoApp>, id: String, pe
 
 #[tauri::command(rename_all = "snake_case")]
 pub fn set_tamano_cm(app: AppHandle, state: State<'_, EstadoApp>, id: String, tamano_cm: f64) -> Result<TamanoDto, String> {
-    let monitores = state.monitores(app);
+    let monitores = state.monitores(&app);
     let alto_util = state
         .almacen
         .config()

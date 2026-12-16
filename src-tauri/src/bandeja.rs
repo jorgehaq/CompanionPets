@@ -22,7 +22,7 @@ pub struct MenuBandeja {
 
 /// Estado de la bandeja que se publica en `runtime.json` (lo lee `-Que bandeja`).
 pub struct EstadoBandeja {
-    pub runtime: BandejaRuntime,
+    pub runtime: std::sync::Mutex<BandejaRuntime>,
 }
 
 fn texto_anadir(lleno: bool, instancias: usize) -> String {

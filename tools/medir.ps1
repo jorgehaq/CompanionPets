@@ -1,4 +1,4 @@
-# tools\medir.ps1 — herramienta única de medición de CompanionPets en pc (Windows 11, PowerShell 5.1+).
+﻿# tools\medir.ps1 — herramienta única de medición de CompanionPets en pc (Windows 11, PowerShell 5.1+).
 # Escribe cifras en texto plano; cada rama corresponde a un criterio del SDD §14.
 # El catálogo se valida con el mismo crate puro que usa la app (`packs-core`, ejemplo `catalogo`):
 # nunca con una copia de la lógica en PowerShell.

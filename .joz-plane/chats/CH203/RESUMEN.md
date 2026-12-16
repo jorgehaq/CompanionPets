@@ -1,29 +1,30 @@
-# Resumen: Motor de mascotas de escritorio para Windows 11 (CompanionPets · SDD 008 firmado, implementación en curso)
+# Resumen: Motor de mascotas de escritorio para Windows 11 (CompanionPets · SDD 008 firmado; cadena 021 cerrada; app compilada en pc)
 
 ## Objetivo
 Documentar e implementar en pc una app de escritorio para Windows 11: un **motor de mascotas** con catálogo de personajes por packs declarativos (`manifest.json` + sprites), N instancias en pantalla, configuración y tamaño independientes por mascota (pequeño 5 cm · mediano 10 cm · grande hasta 20 cm) desde un panel ⋮, y extensible a funciones futuras (p. ej. mensajes hablados por IA). Bugs Bunny es la primera mascota; la app no puede llevar nombre de personaje. Jorge ajusta y firma el SDD antes de que exista implementación.
 
 ## Estado Actual
-- **SDD 008 completo (6/6), 5 fichas, catálogo por `manifest.json` y §18 firmada por Jorge el 2026-12-15.** Las 10 incógnitas Q-01…Q-10 están cerradas. No hay bloqueantes de decisión.
-- **Work mode activado: `ejecutar-sdd-v3`.** Plan en pc con `cwd: C:\Users\jorge\Documents\PJ\companion-pets` (rama `dev`).
-- **Cadena 021 (plan 021, implementación por `codigo → pruebas → cierre`):** la cola dio **021 (preparar) y 022 (codigo · 001-esqueleto) completed, ambas en hp y con `cwd: .`** pese a `node: pc` en el bloque. JOZ-PLANE añadió la tarea `preparar` que el bloque no pedía.
-  - 022 dejó el esqueleto **compilando en hp**: `npm run build` verde, 12 pruebas de packs-core pasando, servidor Vite respondiendo 200; los 65 CA quedan en deuda porque Tauri y `medir.ps1` no corren en hp.
-  - 021 comprobó que en **pc no hay cargo ni la carpeta del repo**: falta clonar (hp tiene commits por subir) e instalar Q-04 (Node 22 LTS, Rust `msvc`, VS Build Tools 2022 C++, WebView2).
-  - Comprobado en 018: `ls src src-tauri packs tools package.json` → rc=2; en hp `command -v cargo` no devuelve nada.
-- **Freno de Jorge a 021–026 y revisión de prompts (18:50):** Jorge paró la cadena para que TARS revisara las tareas restantes. TARS reportó; Jorge ordenó **soltar el freno** y TARS envió `reanudar: 021-…` (la cadena sigue con 024, 025, 026 tal cual están: hp y sin toolchain en pc).
-- **Correcciones propuestas por TARS para 024 y 025 (aún no aplicadas):** `node: pc` + su cwd; `024` añadir `npm run tauri build` exit 0, `CompanionPets.exe` en `src-tauri\target\release\` y `powershell -File .\tools\medir.ps1`; `025` añadir `medir.ps1 -Que ram -Mascotas 10` (PT-11, Q-02) y corregir la cifra del SDD si no cuadra; `026` puede quedarse en hp. Los `timeout` (5400 s) están bien.
-- **Incidente de lectura del agente en 023:** leyó `003-interfaz-empaquetado.md` y tramos del SDD 008 (§11, §14), creó un `examples/` no pedido y luego borró `scripts/verificar-packs-prueba.mjs` y `config.rs.tmp`. **Atribución: no fue el agente** — obedeció al lote y al encargo; la mía fue la tarea y la del paso `preparar`, con lotes que remiten a secciones del SDD en vez de ser autosuficientes; JOZ-PLANE no impone límite duro de `Read`.
-  - Corrección acordada: **listas cerradas de lectura** en cada tarea («puedes leer: {item}, su fila del índice, las skills, los archivos que {item} nombre; PROHIBIDO leer otros; si lo necesitas, detente y reporta; no crear archivos fuera de los nombrados»), y **lotes 003/004 re-emitidos autosuficientes** (citan dentro de sí la forma del manifest, PK-01…PK-10, cifras D17) antes de que corran 024 y 025.
-- **Qué pasó con 018 (origen del problema):** 3/3 en ~14 min sin código. (1) JOZ-PLANE no expandió el «por cada» de `codigo` al crear la cadena (los lotes los iba a crear `preparar`), y `codigo` quedó omitido. (2) JOZ-PLANE no propagó `node: pc`/`cwd`: las tres tareas salieron en hp. (3) Mío: el modo pide comprobar la coherencia antes de encolar y esto eran dos planes (preparar; luego `codigo` con lotes en disco). Dejó índice `000-indice-ejecucion.md`, lotes 001–003, `019-informe-pruebas.md`, `trazabilidad-018.md` (65/65 CA, 0 faltantes, todos en deuda) y README.
-- **Valores firmados**: nombre `CompanionPets` (Q-01) · RAM base ≤ 60 MB, ≤ 40 MB por mascota, 10 mascotas ≤ 460 MB (Q-02, techo de diseño; lo corrige PT-11 en pc) · `Run` de HKCU, sin admin y reversible (Q-03) · Node 22 LTS, Rust `msvc` estable, VS Build Tools 2022 (C++), WebView2 de Windows 11 (Q-04) · conservar campos desconocidos del `config.json` (Q-05, PT-29) · ruta en pc `C:\Users\jorge\Documents\PJ\companion-pets` (Q-06) · ≤ 4 px y ≤ 250 ms = clic, tolerancia +4 px (Q-07, PT-23) · tope = 70 % del alto útil (Q-09) · sí a `nombre` por mascota, no a «centrar» (Q-10).
+- **SDD 008 completo (6/6), 5 fichas, catálogo por `manifest.json` y §18 firmada por Jorge el 2026-12-15.** Q-01…Q-10 cerradas; sin bloqueantes de decisión.
+- **Work mode activado: `ejecutar-sdd-v3`.**
+- **Cadena 021 terminada 6/6**, motor subido a `origin` dev: 021 índice + 3 lotes · 022 esqueleto Tauri/vite · 023 packs-core, config, instancias, ventana · 024 interfaz, panel ⋮, empaquetado · 025 pruebas · 026 cierre. Verde en hp: `npm run build`, `test -- packs` 21+4, `test:pure` 18, `medir-ui --solo todo`; trazabilidad 65 CA únicos, 0 sin cubrir (34 RF, 10 RNF).
+- **App compilada en pc (tarea 036):** `tauri build rc=0`; `tsc + vite` verde. Quedaron `CompanionPets.exe` (3.658.752 bytes), `CompanionPets_0.1.0_x64_en-US.msi` (1,77 MiB) y `CompanionPets_0.1.0_x64-setup.exe` NSIS (1,28 MiB). 11 warnings Rust no bloquean. La tarea 036 terminó `failed` solo porque `tools\medir.ps1` devolvió rc=1, no por el build.
+- **`tools\medir.ps1` falla por codificación:** línea 368 trae `â€”` (guion «—») leído como ANSI en PowerShell 5.1; da errores 401, 426 y 432. Se arregla con BOM UTF-8 sin tocar la lógica.
+- **Smart App Control ya está Off en pc:** Jorge lo apagó en Seguridad de Windows → App & browser control → Smart App Control settings → Off; la tarea 032 leyó `VerifiedAndReputablePolicyState: 0` y la compilación arrancó **sin reiniciar pc**. Antes estaba en enforcement (`VerifiedAndReputablePolicyState: 1`, política `VerifiedAndReputableDesktop`; eventos 3033/3077/3118 sobre `build_script_build.exe` de `serde_core`). **Corrección:** apagarlo es reversible hoy según la FAQ oficial de Microsoft; se retira lo dicho antes de que exigía reinstalar Windows.
+- **Parche aplicado en pc:** `bandeja.rs:25` con `Mutex<BandejaRuntime>`, `comandos.rs` con `state.monitores(&app)`, `icon.ico` generado desde `icon.png` y añadido a `bundle.icon` de `tauri.conf.json`. **En hp falta aplicar el mismo parche** (`bandeja.rs` sin `Mutex`, `comandos.rs` con `state.monitores(app)` sin `&`, `tauri.conf.json` sin `icons/icon.ico`; `icon.ico` no está); hp es fuente de verdad del repo y debe quedar alineado.
+- **Tarea 029 (agente en pc) falló con 401 de LiteLLM local** (`cc` / `deepseek/deepseek-v4.1-flash`), 0 comandos ejecutados; afecta a tareas de agente en pc, no a `kind: shell` ni a hp. Revisar clave de `cc` en pc (`ai-doctor` / `claude-routes`); el chat no lee secretos.
+- **Clon y toolchain en pc:** `C:\Users\jorge\Documents\PJ\companion-pets`, rama `dev`, commit `6807a95`; worker admin (`winget` disponible); Node 24.18.1, npm 11.16.0, git, PowerShell 5.1, WebView2 159.0.4402.55, Rust 1.100.1 (`stable-x86_64-pc-windows-msvc`, rustup por usuario) y VS Build Tools 2022 C++ (instalador rc=0). `pwsh` 7 no está; `.cargo\bin` no queda en PATH de sesión nueva (las tareas shell lo añaden).
+- **Valores firmados**: `CompanionPets` (Q-01) · RAM base ≤ 60 MB, ≤ 40 MB por mascota, 10 mascotas ≤ 460 MB (Q-02, techo de diseño; lo corrige PT-11 en pc) · `Run` de HKCU, sin admin y reversible (Q-03) · Node 22 LTS, Rust `msvc` estable, VS Build Tools 2022 (C++), WebView2 (Q-04; en pc quedó Node 24 LTS por última LTS al instalar) · conservar campos desconocidos del `config.json` (Q-05, PT-29) · ruta en pc `C:\Users\jorge\Documents\PJ\companion-pets` (Q-06) · ≤ 4 px y ≤ 250 ms = clic, tolerancia +4 px (Q-07, PT-23) · tope = 70 % del alto útil (Q-09) · sí a `nombre` por mascota, no a «centrar» (Q-10).
 - **CompanionPets NO es una app web**: `.exe` local, sin servidor, sin `localhost`, sin internet; Tauri = cascarón Rust + HTML/CSS/TS pintado por WebView2; Node solo construye.
-- **Consolidado 001 actualizado** (Tauri confirmado; «Por confirmar» = «Nada»). `contexto/` tiene `003-como-leer-el-sdd.md`, `glosario.md` y el consolidado **003 «El stack Tauri (Node y Rust)»**.
-- **8 skills activas en el catálogo de JOZ-PLANE y en este chat**: tauri-escritorio, sprites-2d, config-json-seguro, probador-windows, empaquetar-windows, implementar-ficha-sdd, interface-design, joz-house-style. Las 5 de proyecto están también en `.joz-plane/skills/` y `CLAUDE.md` de 61 líneas en la raíz (tarea 017). Descartadas las web/React/backend (ver decisiones previas).
-- **Repo `jorgehaq/CompanionPets` como `origin`** de hp, rama `dev`; `main` sin tocar (tarea 016).
+- **Consolidado 001 actualizado** (Tauri confirmado; «Por confirmar» = «Nada»). `contexto/` tiene `003-como-leer-el-sdd.md`, `glosario.md`, consolidado 003 «El stack Tauri (Node y Rust)».
+- **8 skills activas** en JOZ-PLANE y en este chat: tauri-escritorio, sprites-2d, config-json-seguro, probador-windows, empaquetar-windows, implementar-ficha-sdd, interface-design, joz-house-style. Las 5 de proyecto también en `.joz-plane/skills/` y `CLAUDE.md` (61 líneas) en la raíz.
+- **Repo `jorgehaq/CompanionPets` como `origin`** de hp, rama `dev`; `main` sin tocar.
+- **Correcciones acordadas para adelante (no aplicadas al modo):** lista cerrada de lectura en cada tarea; lotes autosuficientes (citan forma del manifest, PK-01…PK-10, cifras D17) en vez de remitir al SDD; `codigo`/`preparar` con `modelo: main`; el lote debe exigir `cargo check --manifest-path src-tauri/Cargo.toml` en su puerta.
+- **Incidente de lectura (023):** no fue el agente — obedeció al lote y al encargo; la falta fue la tarea y el paso `preparar`; JOZ-PLANE no impone límite duro de `Read`. **Por qué se fue a hp en 018/021:** JOZ-PLANE no propagó `node: pc`/`cwd` a las tareas y no expandió el «por cada» de `codigo` al crear la cadena.
+- **Contexto del modelo (023):** 14,8 M tok acumulados no es la ventana; JOZ-PLANE abre sesión nueva por tarea, usa miga de pan y fragmentos por partes, topes de 90 min y 12 M tokens nuevos. Dentro de una tarea no hay compactación propia (se apoya en la del CLI).
 - El curso `012-WORKANA/Dec 15, 2.30 PM_.md` no es de este proyecto; PROYECTO.md guardado como propuesta, no está en ningún consolidado.
-- **Vista previa de JOZ-PLANE sin configurar** (no hay `vista` en `.joz-plane/config.json` ni `package.json`; TARS dijo que la lista y apagada, declarada en la configuración).
+- **Vista previa de JOZ-PLANE**: lista y apagada (`npm run dev -- --port {puerto} --host 0.0.0.0`); el 👁 de TASKS la enciende.
 - Acceso a JOZ-PLANE en tailnet: `http://100.98.40.113:5303/`; Jorge no encontró usuario/contraseña.
-- Sospechas (sin confirmar): `sdd` parece duplicado/alias de `ejecutar-sdd-v3` · cómo elige JOZ-PLANE el nodo de una tarea (por qué no propaga `node`) · el bloque del plan 021 tiene un typo en el cwd (`C:\-frontUsers\...`) aunque las notas dicen la ruta correcta · los bloques de pensamiento largos del agente en 023 (~18,7 k tok en 2m 32s; ~12,4 k en 1m 39s) son el patrón que el 👁 marca como atención, no atascado.
+- Sospechas (sin confirmar): `sdd` parece duplicado/alias de `ejecutar-sdd-v3` · cómo elige JOZ-PLANE el nodo de una tarea · los bloques de pensamiento largos del agente son el patrón que el 👁 marca como atención, no atascado.
 
 ## Decisiones Tomadas
 - 2026-12-10 · Stack: Tauri (frontend web + cascarón Rust). Descartados Electron (~150 MB y RAM alta), .NET WPF/WinUI y Python/PySide6.
@@ -40,24 +41,31 @@ Documentar e implementar en pc una app de escritorio para Windows 11: un **motor
 - 2026-12-14 · Nombre `CompanionPets` (`%APPDATA%\CompanionPets\`, `CompanionPets.exe`); Q-02…Q-10 con sus valores firmados (arriba).
 - 2026-12-14 · Repo GitHub `jorgehaq/CompanionPets` como `origin` de hp; `main` no se toca, trabaja en `dev`.
 - 2026-12-14 · Skills del proyecto y `CLAUDE.md` en hp; 2026-12-15 también en el catálogo de JOZ-PLANE (activadas) más `implementar-ficha-sdd`, `interface-design`, `joz-house-style`.
-- 2026-12-15 · **§18 firmada**; work mode **`ejecutar-sdd-v3`** activado y usado para el plan de implementación, todo en pc con `cwd: C:\Users\jorge\Documents\PJ\companion-pets`.
-- 2026-12-15 · Al ver que el plan 018 cerró sin código, se lanzó otro plan solo con `codigo → pruebas → cierre` en pc (no se repite `preparar`; `despliegue` se omite por no haber checks en `.joz-plane/config.json`).
-- 2026-12-15 · Jorge frenó la cadena 021 para revisar los prompts de 024–026; tras el reporte, decidió soltarla (TARS envió `reanudar: 021-…`).
-- 2026-12-15 · Regla nueva acordada para adelante: toda tarea lleva **lista cerrada de lectura** y prohíbe crear archivos no nombrados; los lotes que remitían al SDD deben re-emitirse autosuficientes.
+- 2026-12-15 · **§18 firmada**; work mode **`ejecutar-sdd-v3`** activado, todo en pc con `cwd: C:\Users\jorge\Documents\PJ\companion-pets`.
+- 2026-12-15 · Tras 018 sin código, se lanzó otro plan solo con `codigo → pruebas → cierre`; `despliegue` omitido por no haber checks en `.joz-plane/config.json`.
+- 2026-12-15 · Jorge frenó la cadena 021 para revisar prompts de 024–026 y luego ordenó soltarla.
+- 2026-12-15 · Regla nueva: toda tarea lleva lista cerrada de lectura y prohíbe crear archivos no nombrados; los lotes que remitían al SDD se re-emiten autosuficientes.
+- 2026-12-16 · Correr la app de verdad en pc (no es una prueba aparte): clon allí y toolchain en pc; hp solo compila typecheck y tests puros.
+- 2026-12-16 · Q-04 en pc se resuelve con la última LTS al instalar → Node 24.18.1; Rust se instala por usuario con rustup (sin admin) y VS Build Tools 2022 solo si el worker es admin (si no, PowerShell elevada). El worker de pc sí es admin (`winget` disponible).
+- 2026-12-16 · El build en pc se lanza como tarea `kind: shell` mientras el agente de pc dé 401 (no necesita modelo).
+- 2026-12-16 · La vía para desbloquear `tauri build` en pc fue apagar Smart App Control; Jorge lo puso en Off, se midió estado `0` y compiló sin reiniciar. Queda retirada la advertencia de reinstalar Windows: la FAQ oficial dice que SAC se puede volver a encender sin instalación limpia.
 
 ## Pendientes
-- [ ] (Deseable) Re-emitir 024 (lote 003) y 025 (pruebas) con `node: pc`, cwd de pc, lista cerrada de lectura y puertas de Tauri/PowerShell antes de que corran; 026 (cierre) puede quedarse en hp.
-- [ ] Preparar **pc**: clonar el repo (hp tiene commits por subir), instalar Q-04 (Node 22 LTS, Rust `msvc`, VS Build Tools 2022, WebView2).
-- [ ] Medir Q-02 en pc con PT-11 y corregir la cifra si no cuadra.
-- [ ] Escribir la dirección visual de la app (`.joz-plane/contexto/diseno/brief.md`, no existe) antes de tocar la UI (ficha 001).
+- [ ] Verificar que `tools\medir.ps1` ya está con BOM UTF-8 y corre rc=0 en pc; con el `.exe` ya compilado, correr `powershell -File .\tools\medir.ps1` y `medir.ps1 -Que ram -Mascotas 10` (PT-11) y sacar la cifra de Q-02; corregir el SDD si no cuadra.
+- [ ] Confirmar que el parche del repo quedó también en hp (`bandeja.rs` con `Mutex`, `comandos.rs` con `&app`, `icon.ico` y `tauri.conf.json`) y que hp `npm run build` pasa.
+- [ ] Arreglar la clave de `cc` en pc (401 de LiteLLM) si se quieren tareas de agente en pc (`ai-doctor` / `claude-routes`; secretos no se leen desde el chat).
+- [ ] Escribir la dirección visual de la app (`.joz-plane/contexto/diseno/brief.md`, no existe).
 - [ ] Decidir si se añade al consolidado 003 la sección «TypeScript, HTML y CSS».
-- [ ] Decidir si se escriben los comandos de los 4 criterios manuales (pose base >90 %, «sin pixelado», opacidad del panel, contraste del tema) en `tools\medir.ps1`.
-- [ ] Proponer a JOZ-PLANE: expandir el «por cada» al llegar al paso (no al crear la cadena); propagar `node`/`cwd` del plan a todas sus tareas; y un límite duro de lectura por tarea.
+- [ ] Decidir si se escriben comandos para los 4 criterios manuales (pose base >90 %, «sin pixelado», opacidad del panel, contraste del tema) en `tools\medir.ps1`.
+- [ ] Editar el modo/encargo: listas cerradas de lectura, `modelo: main` en `preparar` y `codigo`, `cargo check --manifest-path src-tauri/Cargo.toml` en la puerta.
+- [ ] Proponer a JOZ-PLANE: expandir el «por cada» al llegar al paso, propagar `node`/`cwd` del plan a todas sus tareas, y un límite duro de lectura por tarea.
 - [ ] Encontrar usuario/contraseña del acceso a JOZ-PLANE (`http://100.98.40.113:5303/`).
-- [ ] Revisar por qué JOZ-PLANE ejecutó tareas con `node: hp` cuando el plan decía pc.
+- [ ] Declarar checks en `.joz-plane/config.json` si se quiere que `despliegue` corra (hoy se omite).
+- [ ] Revisar el aviso menor del `tauri.conf.json` (`com.companionpets.app` termina en `.app`).
 
 ## Próximo Paso
-Que la cadena 021 siga y cierre sus tareas restantes; si se quiere código real compilado en Windows, primero re-emitir 024/025 a pc con lectura cerrada y preparar pc (clon + toolchain Q-04). Luego Jorge revisa el resultado y decide sobre el brief visual.
+Confirmar el arreglo de `tools\medir.ps1` (BOM UTF-8) en pc y correr `medir.ps1` + `medir.ps1 -Que ram -Mascotas 10` con el `.exe` ya compilado; obtener la cifra de Q-02 (PT-11) y corregir el SDD si no cuadra. Después, el brief visual antes de tocar la UI.
 
 ## Bloqueos
-Ninguno de decisión. (Riesgo vigente: con la cadena reanudada tal cual, 024 y 025 correrán en hp y todo lo que exige Tauri/PowerShell/`medir.ps1` quedará en deuda hasta preparar pc.)
+- **Ninguno para compilar o medir en pc:** Smart App Control ya está Off, `tauri build` salió rc=0 y el `.exe` existe; solo falta corregir la codificación de `medi.ps1`.
+- **Tareas de agente en pc fallan con 401 de LiteLLM (`cc`):** las tareas `kind: shell` sí funcionan; para el build y las mediciones no hace falta agente.
