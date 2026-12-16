@@ -17,8 +17,10 @@ puro `packs-core`; `packs/` (`bugs-bunny` de fábrica y `shrek-donkey` de prueba
 con todas las ramas; y `scripts/` (sprites, runner de packs, copia de `packs\` a `target\release`).
 
 En hp: `npm install`, `npm run build`, `npm run dev -- --port <p> --host 0.0.0.0` (vista demo en
-navegador) y `npm run test -- packs` (cargo en `~/.cargo/bin`, sin Tauri). Tauri y
-`tools\medir.ps1` son **pc-only**: en hp se escriben pero no se ejecutan.
+navegador), `npm run test -- packs` (cargo en `~/.cargo/bin`; si no está en `PATH`, prefijar
+`PATH="$HOME/.cargo/bin:$PATH"`), `npm run test:pure` (tests Rust de los módulos puros) y
+`npm run medir-ui` (medidor único de la demo en navegador). Tauri y `tools\medir.ps1` son
+**pc-only**: en hp se escriben pero no se ejecutan.
 
 ## Dónde se trabaja
 
@@ -122,5 +124,5 @@ sin tumbar la app. Contrato completo: `.joz-plane/contexto/sdd/features/005-cata
 - SDD principal: `.joz-plane/contexto/sdd/008-convertir-el-sdd-de-una-mascota-bugs-bu.md`
 - Fichas: `.joz-plane/contexto/sdd/features/001…005`
 - Índice de ejecución: `.joz-plane/contexto/planes/000-indice-ejecucion.md`
-- Trazabilidad: `.joz-plane/contexto/planes/trazabilidad-018.md`
+- Trazabilidad: `.joz-plane/contexto/planes/trazabilidad-021.md` (la vigente; `trazabilidad-018.md` es la del plan anterior, sin código todavía)
 - Reglas para agentes: `CLAUDE.md`
