@@ -1,12 +1,13 @@
 //! Ventana de cada instancia (ficha 001, §9.1): rect, hit-test alfa +4 px, panel 280 px,
 //! multi-monitor y z-order.
 //!
-//! Mecanismo del hit-test: `set_ignore_cursor_events` es de ventana completa, así que se alterna
-//! según la máscara alfa del PNG base. El frontend avisa en `mousemove` del punto local del cursor
-//! (`hit_test`), y la sonda de respaldo (hilo de ≈40 ms) repite la decisión con la posición global
-//! del cursor por si el último `mousemove` se quedó en una zona ya ignorada. Fuera de la silueta
-//! (tolerancia +4 px) la ventana ignora el cursor y el clic atraviesa; el cuerpo, el ⋮ y el panel
-//! abierto (280 + 8 px a la derecha) quedan interactivos (RF-014).
+//! Mecanismo del hit-test: ignorar el cursor es de ventana completa, así que se alterna
+//! según la máscara alfa del PNG base. Hoy TODAS las llamadas quedan en `false` (ventana siempre
+//! interactiva) mientras se arregla «el ratón no llega». El frontend avisa en `mousemove` del punto
+//! local del cursor (`hit_test`), y la sonda de respaldo (hilo de ≈40 ms) repite la decisión con la
+//! posición global del cursor por si el último `mousemove` se quedó en una zona ya ignorada. Fuera
+//! de la silueta (tolerancia +4 px) la ventana ignoraba el cursor y el clic atravesaba; el cuerpo,
+//! el ⋮ y el panel abierto (280 + 8 px a la derecha) quedan interactivos (RF-014).
 
 use crate::comandos::EstadoApp;
 use crate::config::Instancia;
@@ -189,7 +190,7 @@ pub fn crear_ventana(app: &AppHandle, inst: &Instancia, pack: &PackValido) -> ta
     let _ = ventana.set_size(PhysicalSize::new(ancho, alto));
     let _ = ventana.set_position(PhysicalPosition::new(pose.x, pose.y));
     // La opacidad va solo sobre la capa del sprite (`--opacidad-mascota`); el panel es opaco (RF-021).
-    let _ = ventana.set_ignore_cursor_events(true);
+    let _ = ventana.set_ignore_cursor_events(false);
     let _ = ventana.show();
     registrar_mascara(app, &inst.id, pack);
     Ok(ventana)
@@ -229,7 +230,7 @@ pub fn redimensionar_para_panel(app: &AppHandle, id: &str, abierto: bool) -> Opt
         let alto_total = alto_ventana(alto, abierto);
         let _ = ventana.set_size(PhysicalSize::new(ancho_ventana(ancho, abierto), alto_total));
         let _ = ventana.set_position(PhysicalPosition::new(pose.x, y_ventana(pose.y, alto, alto_total)));
-        let _ = ventana.set_ignore_cursor_events(!abierto);
+        let _ = ventana.set_ignore_cursor_events(false);
     }
     estado.marcar_panel(id, abierto);
     Some((ancho, alto))
@@ -252,7 +253,7 @@ pub fn aplicar_hit_test(estado: &EstadoApp, app: &AppHandle, id: &str, x: f64, y
         }
     };
     if let Some(ventana) = app.get_webview_window(&etiqueta_ventana(id)) {
-        let _ = ventana.set_ignore_cursor_events(!interactivo);
+        let _ = ventana.set_ignore_cursor_events(false);
     }
     interactivo
 }
@@ -295,7 +296,7 @@ pub fn iniciar_sonda_hit_test(app: &AppHandle) {
             let y = cursor.y - pos.y as f64;
             let dentro = x >= 0.0 && y >= 0.0 && x < tam.width as f64 && y < tam.height as f64;
             if !dentro {
-                let _ = ventana.set_ignore_cursor_events(true);
+                let _ = ventana.set_ignore_cursor_events(false);
                 continue;
             }
             if estado.panel_abierto(&id) {
@@ -314,7 +315,7 @@ pub fn iniciar_sonda_hit_test(app: &AppHandle) {
                 Some(mascara) => mascara.es_cuerpo(x, y, ancho_dibujo, alto_dibujo),
                 None => false,
             };
-            let _ = ventana.set_ignore_cursor_events(!interactivo);
+            let _ = ventana.set_ignore_cursor_events(false);
         }
     });
 }
