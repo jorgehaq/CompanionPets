@@ -29,6 +29,12 @@ function aleatorio(min: number, max: number): number {
   return min + Math.random() * Math.max(0, max - min);
 }
 
+/** Puntual = `tipo: "puntual"` con ambos rangos; sin el flag (manifest crudo en demo) se deriva igual que `packs-core`. */
+export function esAccionPuntual(accion: Accion): boolean {
+  if (typeof accion.es_puntual === "boolean") return accion.es_puntual;
+  return accion.tipo === "puntual" && accion.cada_min_s != null && accion.cada_max_s != null;
+}
+
 export class MotorAnimacion {
   private manifest: PackManifest;
   private raiz: HTMLElement;
@@ -89,7 +95,7 @@ export class MotorAnimacion {
 
     // `loop` que no es base: capa superpuesta que corre mientras la instancia está en base.
     for (const accion of this.manifest.acciones) {
-      if (accion.es_base || accion.es_puntual) continue;
+      if (accion.es_base || esAccionPuntual(accion)) continue;
       const el = document.createElement("div");
       el.className = "capa capa-loop";
       el.hidden = true;
@@ -100,7 +106,7 @@ export class MotorAnimacion {
 
     this.mostrarBase();
     for (const a of this.manifest.acciones) {
-      if (a.es_puntual && !a.es_base) this.programar(a);
+      if (esAccionPuntual(a) && !a.es_base) this.programar(a);
     }
     for (const capa of this.capasLoop) this.programarCicloLoop(capa.accion);
   }
@@ -244,7 +250,7 @@ export class MotorAnimacion {
 
   private reprogramarTodo(): void {
     for (const a of this.manifest.acciones) {
-      if (a.es_puntual && !a.es_base && a.id !== this.enCurso) this.programar(a);
+      if (esAccionPuntual(a) && !a.es_base && a.id !== this.enCurso) this.programar(a);
     }
   }
 

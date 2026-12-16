@@ -9,6 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node scripts/test-packs.mjs",
+    "test:pure": "node scripts/test-pure.mjs",
+    "medir-ui": "node scripts/medir-ui.mjs",
     "tauri": "tauri",
     "posttauri": "node scripts/copiar-packs.mjs",
     "sprites": "node scripts/generar-sprites.mjs"
