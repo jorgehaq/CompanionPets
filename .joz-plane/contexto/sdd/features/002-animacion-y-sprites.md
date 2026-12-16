@@ -139,3 +139,30 @@ cifra anotada; los comandos, con su salida. Ningún CA se escribe «verde» sin 
 ---
 Ver también: [005 — catálogo de packs](005-catalogo-de-packs-de-personajes.md) para el contrato del `manifest.json`
 y los códigos `PK-*`; [001](001-ventana-transparente-y-arrastre.md) para el hit-test sobre la máscara alfa.
+
+---
+
+## Decisión (2026-12-16, Jorge): Rive para los gestos con vida
+
+El movimiento «de caricatura» (sacar la zanahoria del bolsillo, masticar, cruzar los brazos, y en el futuro reaccionar) no se hace con más poses en sprite sheet ni con GIF. El personaje pasa a un **rig de Rive**: un archivo `.riv` con huesos y *state machine*. El sprite sheet queda para el parpadeo y la respiración actuales; la acción `zanahoria` superpuesta (tarea 059) es un puente, no la solución.
+
+Lo que cambia —pendiente, (sin confirmar) hasta medirlo en pc—:
+- **Contrato del pack (ficha 005):** el personaje admite un modelo Rive además de los sprites; sigue siendo una carpeta.
+- **RF-025 («sin `requestAnimationFrame` continuo»):** el runtime de Rive trae su propio bucle de dibujo. Se reescribe la regla para permitir su renderer y seguir vetando los bucles JS a mano.
+- **Regla «sin `.gif` animado»:** se mantiene. GIF = bucle cerrado sin estados.
+- **Puente con IA:** la state machine se dirige por **inputs** (trigger, booleano, número) desde TypeScript; un agente decide el input («mira», «saca la zanahoria», «habla») y el personaje reacciona sin cortes.
+```
+
+````memoria
+archivo: contexto/sdd/008-convertir-el-sdd-de-una-mascota-bugs-bu.md
+modo: ampliar
+---
+
+---
+
+## Decisión (2026-12-16): animación con Rive para los gestos vivos
+
+Jorge decidió que los gestos con vida del personaje (sacar la zanahoria del bolsillo, masticar, cruzar los brazos) se abordan con **Rive** (`.riv`, huesos + *state machine*) y no con más poses en sprite sheet ni con GIF animado. Implica añadir un modelo Rive al contrato del pack (ficha 005), revisar RF-025 (el runtime trae su propio bucle de dibujo) y dejar la state machine dirigible desde TypeScript por inputs para conectarle una IA más adelante. Detalle en la ficha 002. Hasta entonces, la acción `zanahoria` superpuesta (tarea 059) queda como puente.
+```
+
+La 059 sigue corriendo: es el arreglo del panel y de la zanahoria sustituta. Cuando la dé el vista, te aviso para que la pruebes.
