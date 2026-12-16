@@ -25,17 +25,6 @@
       "cada_min_s": 3,
       "cada_max_s": 7,
       "veces": 1
-    },
-    {
-      "id": "zanahoria",
-      "tipo": "puntual",
-      "es_base": false,
-      "sprite": "sprites/zanahoria.png",
-      "frames": 8,
-      "duracion_frame_ms": 200,
-      "cada_min_s": 20,
-      "cada_max_s": 60,
-      "veces": 1
     }
   ],
   "personalidad": {

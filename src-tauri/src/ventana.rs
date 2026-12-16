@@ -24,7 +24,8 @@ const TOPE_ALTO: f64 = 0.70;
 /// Reserva del panel ⋮ (§9.2): 280 px de panel + 8 px de separación.
 pub const PANEL_ANCHO: u32 = 280;
 pub const PANEL_GAP: u32 = 8;
-/// Alto mínimo de la ventana con el panel abierto: los 7 controles caben sin scroll a 100 %.
+/// Alto mínimo de la ventana con el panel abierto: retirado; el panel se desborda por CSS sin agrandar la ventana (el conejo no se recorta al cerrar).
+#[allow(dead_code)]
 pub const PANEL_ALTO: u32 = 522;
 /// Tolerancia del hit-test alrededor de la silueta (Q-07).
 const TOLERANCIA_PX: f64 = 4.0;
@@ -50,13 +51,9 @@ pub fn ancho_ventana(ancho_dibujo: u32, panel_abierto: bool) -> u32 {
     }
 }
 
-/// Alto total de la ventana: el dibujo, o el alto del panel si es mayor y está abierto.
-pub fn alto_ventana(alto_dibujo: u32, panel_abierto: bool) -> u32 {
-    if panel_abierto {
-        alto_dibujo.max(PANEL_ALTO)
-    } else {
-        alto_dibujo
-    }
+/// Alto total de la ventana: siempre el del dibujo; el panel no la agranda en alto.
+pub fn alto_ventana(alto_dibujo: u32, _panel_abierto: bool) -> u32 {
+    alto_dibujo
 }
 
 /// Posición de la ventana al crecer hacia arriba: el dibujo queda donde estaba (esquina inferior).
