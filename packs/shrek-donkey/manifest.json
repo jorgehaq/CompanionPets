@@ -1,0 +1,53 @@
+{
+  "format_version": 1,
+  "id": "shrek-donkey",
+  "nombre": "Burro de Shrek",
+  "autor": "Jorge",
+  "descripcion": "Burro gris de cuerpo entero; prueba de que el contrato de packs es genérico.",
+  "tamano_nativo_px": { "alto": 480, "base": 300 },
+  "pivote": { "x": 0.5, "y": 1.0 },
+  "acciones": [
+    {
+      "id": "base",
+      "tipo": "loop",
+      "es_base": true,
+      "sprite": "sprites/base.png",
+      "frames": 1,
+      "duracion_frame_ms": 0
+    },
+    {
+      "id": "orejas",
+      "tipo": "puntual",
+      "es_base": false,
+      "sprite": "sprites/orejas.png",
+      "frames": 3,
+      "duracion_frame_ms": 160,
+      "cada_min_s": 8,
+      "cada_max_s": 15,
+      "veces": 1
+    },
+    {
+      "id": "rebuzno",
+      "tipo": "puntual",
+      "es_base": false,
+      "sprite": "sprites/rebuzno.png",
+      "frames": 4,
+      "duracion_frame_ms": 180,
+      "cada_min_s": 45,
+      "cada_max_s": 120,
+      "veces": 1
+    },
+    {
+      "id": "cola",
+      "tipo": "loop",
+      "es_base": false,
+      "sprite": "sprites/cola.png",
+      "frames": 4,
+      "duracion_frame_ms": 250
+    }
+  ],
+  "personalidad": {
+    "pose_base": "base",
+    "respiracion": { "activa": true, "amplitud_px": 3, "periodo_s": 5 }
+  }
+}

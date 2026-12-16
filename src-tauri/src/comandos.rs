@@ -17,7 +17,7 @@ pub struct EstadoDto {
     pub config: Config,
     pub packs_validos: Vec<PackValido>,
     pub packs_descartados: Vec<PackDescartado>,
-    pub avisos: Mutex<Vec<String>>,
+    pub avisos: Vec<String>,
 }
 
 /// Respuesta de `set_tamano_cm`: cm aplicado y proporción calculada (§9.4).
@@ -128,9 +128,7 @@ impl EstadoApp {
 
 /// Rutas de packs en orden de prioridad: fábrica (junto al .exe) y usuario (`%APPDATA%`).
 pub fn rutas_de_packs(app: &AppHandle) -> (Option<PathBuf>, Option<PathBuf>) {
-    let fabrica = app.path().resource_dir().ok().map(|d| d.join("packs")).filter(|d| d.is_dir());
-    let usuario = dirs::data_dir().map(|d| d.join("CompanionPets").join("packs")).filter(|d| d.is_dir());
-    (fabrica, usuario)
+    crate::packs::rutas(app)
 }
 
 // ---------- Lectura ----------

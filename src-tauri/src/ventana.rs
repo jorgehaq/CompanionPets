@@ -117,7 +117,7 @@ pub fn monitores_de(app: &AppHandle) -> Vec<MonitorInfo> {
     // El primario va primero: `centro_para` y la recolocación usan `[0]`.
     if let Ok(Some(primario)) = app.primary_monitor() {
         if let Some(nombre) = primario.name() {
-            if let Some(pos) = lista.iter().position(|m| m.nombre == nombre) {
+            if let Some(pos) = lista.iter().position(|m| &m.nombre == nombre) {
                 let p = lista.remove(pos);
                 lista.insert(0, p);
             }

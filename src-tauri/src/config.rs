@@ -222,12 +222,19 @@ pub struct Almacen {
     cfg: Mutex<Config>,
     ruta: Option<PathBuf>,
     ultima: Mutex<Option<Instant>>,
+    pendiente: Mutex<bool>,
     aviso_escritura: Mutex<bool>,
 }
 
 impl Almacen {
     pub fn nuevo(cfg: Config, ruta: Option<PathBuf>) -> Self {
-        Almacen { cfg: Mutex::new(cfg), ruta, ultima: Mutex::new(None), aviso_escritura: Mutex::new(false) }
+        Almacen {
+            cfg: Mutex::new(cfg),
+            ruta,
+            ultima: Mutex::new(None),
+            pendiente: Mutex::new(false),
+            aviso_escritura: Mutex::new(false),
+        }
     }
 
     pub fn ruta(&self) -> Option<&PathBuf> {
@@ -244,7 +251,8 @@ impl Almacen {
         f(&mut cfg)
     }
 
-    /// Marca un cambio y escribe agrupado: si pasaron ≥300 ms de la última escritura, escribe ya.
+    /// Marca un cambio y escribe agrupado: si pasaron ≥300 ms de la última escritura, escribe ya;
+    /// si no, queda pendiente para que el vaciado periódico lo escriba sin perder el último valor.
     pub fn marcar(&self) -> Result<(), String> {
         let ahora = Instant::now();
         let mut ultima = self.ultima.lock().map_err(|e| e.to_string())?;
@@ -257,7 +265,18 @@ impl Almacen {
             drop(ultima);
             self.vaciar()
         } else {
+            if let Ok(mut p) = self.pendiente.lock() {
+                *p = true;
+            }
             Ok(())
+        }
+    }
+
+    /// Escritura diferida: si quedó un cambio agrupado pendiente, lo escribe ya.
+    pub fn vaciar_si_pendiente(&self) {
+        let pendiente = self.pendiente.lock().map(|p| *p).unwrap_or(false);
+        if pendiente {
+            let _ = self.vaciar();
         }
     }
 
@@ -267,7 +286,12 @@ impl Almacen {
         let Some(ruta) = &self.ruta else { return Ok(()) };
         let cfg = self.config();
         match escribir(ruta, &cfg) {
-            Ok(()) => Ok(()),
+            Ok(()) => {
+                if let Ok(mut p) = self.pendiente.lock() {
+                    *p = false;
+                }
+                Ok(())
+            }
             Err(e) => {
                 if let Ok(mut avisado) = self.aviso_escritura.lock() {
                     *avisado = true;

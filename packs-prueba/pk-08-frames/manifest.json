@@ -1,0 +1,55 @@
+{
+  "format_version": 1,
+  "id": "bugs-bunny",
+  "nombre": "Bugs Bunny",
+  "autor": "Jorge",
+  "descripcion": "Conejo de cuerpo entero, brazos cruzados.",
+  "tamano_nativo_px": {
+    "alto": 480,
+    "base": 260
+  },
+  "pivote": {
+    "x": 0.5,
+    "y": 1.0
+  },
+  "acciones": [
+    {
+      "id": "base",
+      "tipo": "loop",
+      "es_base": true,
+      "sprite": "sprites/base.png",
+      "frames": 1,
+      "duracion_frame_ms": 0
+    },
+    {
+      "id": "parpadeo",
+      "tipo": "puntual",
+      "es_base": false,
+      "sprite": "sprites/parpadeo.png",
+      "frames": 3,
+      "duracion_frame_ms": 0,
+      "cada_min_s": 3,
+      "cada_max_s": 7,
+      "veces": 1
+    },
+    {
+      "id": "zanahoria",
+      "tipo": "puntual",
+      "es_base": false,
+      "sprite": "sprites/zanahoria.png",
+      "frames": 8,
+      "duracion_frame_ms": 200,
+      "cada_min_s": 20,
+      "cada_max_s": 60,
+      "veces": 1
+    }
+  ],
+  "personalidad": {
+    "pose_base": "base",
+    "respiracion": {
+      "activa": true,
+      "amplitud_px": 2,
+      "periodo_s": 4
+    }
+  }
+}

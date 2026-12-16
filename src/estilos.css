@@ -50,12 +50,23 @@ body {
   line-height: 0;
 }
 
+/* El cuerpo es la zona de arrastre: mano abierta; sin -webkit-app-region (§9.1). */
+.cuerpo {
+  cursor: grab;
+  touch-action: none;
+}
+
+.cuerpo.arrastrando {
+  cursor: grabbing;
+}
+
 /* El sprite se recorta al frame 0 del PNG (una fila de F frames, §11) */
 .sprite-vista {
   display: block;
   background-repeat: no-repeat;
   background-position: 0 0;
   image-rendering: auto;
+  pointer-events: none;
 }
 
 /* Respiración D17: ±2 px con periodo 4 s, solo CSS (sin rAF, RF-025) */

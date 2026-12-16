@@ -5,6 +5,7 @@ mod comandos;
 mod config;
 mod config_validacion;
 mod instancias;
+mod packs;
 mod ventana;
 
 use comandos::EstadoApp;
@@ -21,8 +22,7 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
             // 1. Packs: fábrica y usuario; el usuario gana por id y un pack roto no impide arrancar.
-            let (fabrica, usuario) = comandos::rutas_de_packs(&handle);
-            let catalogo = packs_core::descubrir(fabrica.as_deref(), usuario.as_deref());
+            let catalogo = packs::descubrir(&handle);
             let ids_validos: Vec<String> = catalogo.validos.iter().map(|p| p.id.clone()).collect();
 
             // 2. Config: respaldo si corrupto, migración, validación §8.1.

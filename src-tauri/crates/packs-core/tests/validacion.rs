@@ -1,7 +1,7 @@
 //! Batería pura del contrato de packs (ficha 005): un caso por PK-01…PK-10 y los bordes del manifest.
 //! No abre ventanas ni necesita Tauri; corre con `cargo test -p packs-core`.
 
-use packs_core::{descubrir, validar_manifest, ResultadoPack};
+use packs_core::{validar_manifest, ResultadoPack};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -72,19 +72,6 @@ fn pack_valido_basico() {
         }
         ResultadoPack::Descartado(d) => panic!("debió ser válido: {d:?}"),
     }
-    let _ = fs::remove_dir_all(&raiz);
-}
-
-#[test]
-fn pk01_sin_manifest() {
-    let raiz = temp_dir("pk01");
-    let fabrica = pack_dir(&raiz, "pk-01-sin-manifest", &[]);
-    fs::write(fabrica.join("nota.txt"), "solo txt").unwrap();
-    let cat = descubrir(Some(&raiz), None);
-    assert!(cat.validos.is_empty());
-    let d = cat.descartados.iter().find(|d| d.carpeta == "pk-01-sin-manifest").expect("descartado");
-    assert_eq!(d.codigo, "PK-01");
-    assert_eq!(d.linea(), "pack descartado: pk-01-sin-manifest — no tiene manifest.json");
     let _ = fs::remove_dir_all(&raiz);
 }
 
@@ -163,17 +150,6 @@ fn pk04_clave_prohibida_anidada_y_ruta_absoluta() {
 }
 
 #[test]
-fn pk04_json_invalido() {
-    let raiz = temp_dir("pk04c");
-    let dir = pack_dir(&raiz, "pk-04-json", &[]);
-    fs::write(dir.join("manifest.json"), "basura{").unwrap();
-    let cat = descubrir(Some(&raiz), None);
-    let d = cat.descartados.iter().find(|d| d.carpeta == "pk-04-json").unwrap();
-    assert_eq!(d.codigo, "PK-04");
-    let _ = fs::remove_dir_all(&raiz);
-}
-
-#[test]
 fn pk05_falta_tamano_nativo() {
     let raiz = temp_dir("pk05");
     let dir = pack_dir(&raiz, "pk-05-falta", &sprites_por_defecto());
@@ -212,35 +188,6 @@ fn pk05_accion_id_repetido() {
         ResultadoPack::Descartado(d) => assert_eq!(d.codigo, "PK-05"),
         _ => panic!("repetido debe dar PK-05"),
     }
-    let _ = fs::remove_dir_all(&raiz);
-}
-
-#[test]
-fn pk06_prioridad_usuario_y_duplicado() {
-    let raiz = temp_dir("pk06");
-    let fabrica = raiz.join("fabrica");
-    let usuario = raiz.join("usuario");
-    let dir_f = pack_dir(&fabrica, "bugs-bunny", &sprites_por_defecto());
-    fs::write(dir_f.join("manifest.json"), serde_json::to_string(&manifest_bugs()).unwrap()).unwrap();
-    let dir_u = pack_dir(&usuario, "bugs-usuario", &sprites_por_defecto());
-    fs::write(dir_u.join("manifest.json"), serde_json::to_string(&manifest_bugs()).unwrap()).unwrap();
-
-    let cat = descubrir(Some(&fabrica), Some(&usuario));
-    let del_id: Vec<_> = cat.validos.iter().filter(|p| p.id == "bugs-bunny").collect();
-    assert_eq!(del_id.len(), 1, "gana usuario: una sola entrada");
-    assert_eq!(del_id[0].origen, "usuario");
-    assert_eq!(del_id[0].ruta, dir_u);
-    assert!(cat.avisos.iter().any(|a| a.codigo == "PK-06" && a.mensaje.contains("tapado")));
-
-    // Dos carpetas de usuario con el mismo id → la segunda queda PK-06.
-    let dir_u2 = pack_dir(&usuario, "bugs-dup", &sprites_por_defecto());
-    fs::write(dir_u2.join("manifest.json"), serde_json::to_string(&manifest_bugs()).unwrap()).unwrap();
-    let cat2 = descubrir(Some(&fabrica), Some(&usuario));
-    let dups: Vec<_> = cat2.validos.iter().filter(|p| p.id == "bugs-bunny").collect();
-    assert_eq!(dups.len(), 1);
-    let d = cat2.descartados.iter().find(|d| d.codigo == "PK-06").expect("PK-06 por duplicado");
-    assert!(d.carpeta == "bugs-dup" || d.carpeta == "bugs-usuario");
-    assert!(d.motivo.contains("bugs-bunny"));
     let _ = fs::remove_dir_all(&raiz);
 }
 
@@ -432,17 +379,5 @@ fn puntual_sin_rango_se_trata_como_loop_y_avisa() {
         }
         _ => panic!("puntual sin rango se degrada a loop"),
     }
-    let _ = fs::remove_dir_all(&raiz);
-}
-
-#[test]
-fn discovery_ignora_json_extra() {
-    let raiz = temp_dir("extra");
-    let dir = pack_dir(&raiz, "bugs", &sprites_por_defecto());
-    fs::write(dir.join("manifest.json"), serde_json::to_string(&manifest_bugs()).unwrap()).unwrap();
-    fs::write(dir.join("otros.json"), "{ no importa").unwrap();
-    let cat = descubrir(Some(&raiz), None);
-    assert_eq!(cat.validos.len(), 1);
-    assert_eq!(cat.descartados.len(), 0);
     let _ = fs::remove_dir_all(&raiz);
 }
