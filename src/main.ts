@@ -206,7 +206,7 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
 
   // El panel es otra ventana: el muñeco solo pide alternarlo y nunca cambia de tamaño ni de sitio.
   const alternarPanel = (): void => {
-    void invocar<PanelDto>("alternar_panel", { id: actual.id }).catch(() => {});
+    void invocar<PanelDto>("alternar_panel", { id: actual.id }).catch((e) => console.error("alternar_panel", e));
   };
 
   const puenteInstancia: PuenteInstancia = esTauri

@@ -334,7 +334,7 @@ pub fn crear_o_mostrar_panel(app: &AppHandle, id: &str) -> Option<WebviewWindow>
     let ventana = if existente {
         app.get_webview_window(&etiqueta)?
     } else {
-        // Oculta: el `show` lo hace `ajustar_alto_panel` cuando el frontend ya midió el panel.
+        // Visible desde que se crea: WebView2 no ejecuta la página en ventana oculta y el show dependía de que el frontend midiera.
         WebviewWindowBuilder::new(app, &etiqueta, WebviewUrl::App("index.html".into()))
             .title(format!("CompanionPets · panel · {id}"))
             .transparent(true)
@@ -344,7 +344,7 @@ pub fn crear_o_mostrar_panel(app: &AppHandle, id: &str) -> Option<WebviewWindow>
             .skip_taskbar(true)
             .resizable(false)
             .focused(false)
-            .visible(false)
+            .visible(true)
             .inner_size(ancho_win as f64, alto_win as f64)
             .build()
             .ok()?
@@ -353,6 +353,7 @@ pub fn crear_o_mostrar_panel(app: &AppHandle, id: &str) -> Option<WebviewWindow>
     let _ = ventana.set_always_on_top(inst.siempre_encima);
     if existente {
         // Reusa la ventana viva: el frontend reabre el panel y reenvía la medida.
+        let _ = ventana.show();
         let _ = ventana.eval("window.__abrirPanel && window.__abrirPanel()");
     }
     Some(ventana)
