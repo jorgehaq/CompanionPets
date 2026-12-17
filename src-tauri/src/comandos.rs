@@ -386,34 +386,87 @@ pub fn set_posicion(app: AppHandle, state: State<'_, EstadoApp>, id: String, x: 
 
 // ---------- Panel, hit-test y z-order ----------
 
+/// Reenvío de la consola de la Web al archivo de log (`main.ts` habla `[ui]`).
 #[tauri::command]
-pub fn abrir_panel(app: AppHandle, state: State<'_, EstadoApp>, id: String) -> Result<PanelDto, String> {
-    let m = ventana::decidir_ubicacion_panel(&app, &id).ok_or_else(|| "instancia inexistente".to_string())?;
+pub fn log_ui(nivel: String, mensaje: String) {
+    let msg = mensaje.replace('\n', " ");
+    match nivel.as_str() {
+        "error" => log::error!("[ui] {msg}"),
+        "warn" => log::warn!("[ui] {msg}"),
+        "debug" => log::debug!("[ui] {msg}"),
+        _ => log::info!("[ui] {msg}"),
+    }
+}
+
+// `async` porque crear una WebviewWindow dentro de un comando síncrono deadlockea en Windows
+// (doc de Tauri: «use async commands and separate threads when creating windows»).
+#[tauri::command]
+pub async fn abrir_panel(app: AppHandle, state: State<'_, EstadoApp>, id: String) -> Result<PanelDto, String> {
+    log::info!("[panel] abrir_panel id={id} entra");
+    let m = match ventana::decidir_ubicacion_panel(&app, &id) {
+        Some(m) => m,
+        None => {
+            log::error!("[panel] abrir_panel id={id} fallo: instancia inexistente");
+            return Err("instancia inexistente".to_string());
+        }
+    };
     if ventana::crear_o_mostrar_panel(&app, &id).is_none() {
+        log::error!("[panel] abrir_panel id={id} fallo: no se pudo crear la ventana del panel");
         state.marcar_panel(&id, false);
         return Err("no se pudo crear la ventana del panel".to_string());
     }
+    log::info!(
+        "[panel] abrir_panel id={id} sale ancho={} alto={} lado={} vertical={}",
+        m.ancho, m.alto, m.ubicacion.lado, m.ubicacion.vertical
+    );
     Ok(PanelDto { ancho: m.ancho, alto: m.alto, abierto: true, lado: m.ubicacion.lado, vertical: m.ubicacion.vertical })
 }
 
 #[tauri::command]
 pub fn cerrar_panel(app: AppHandle, state: State<'_, EstadoApp>, id: String) -> Result<PanelDto, String> {
-    let m = ventana::cerrar_para_panel(&app, &id).ok_or_else(|| "instancia inexistente".to_string())?;
+    log::info!("[panel] cerrar_panel id={id} entra");
+    let m = match ventana::cerrar_para_panel(&app, &id) {
+        Some(m) => m,
+        None => {
+            log::error!("[panel] cerrar_panel id={id} fallo: instancia inexistente");
+            return Err("instancia inexistente".to_string());
+        }
+    };
+    log::info!("[panel] cerrar_panel id={id} sale");
     Ok(PanelDto { ancho: m.ancho, alto: m.alto, abierto: false, lado: m.ubicacion.lado, vertical: m.ubicacion.vertical })
 }
 
 /// Alterna el panel en su propia ventana: cierra si está abierto, abre si no.
 #[tauri::command]
-pub fn alternar_panel(app: AppHandle, state: State<'_, EstadoApp>, id: String) -> Result<PanelDto, String> {
+pub async fn alternar_panel(app: AppHandle, state: State<'_, EstadoApp>, id: String) -> Result<PanelDto, String> {
+    log::info!("[panel] alternar_panel id={id} entra abierto={}", state.panel_abierto(&id));
     if state.panel_abierto(&id) {
-        let m = ventana::cerrar_para_panel(&app, &id).ok_or_else(|| "instancia inexistente".to_string())?;
+        let m = match ventana::cerrar_para_panel(&app, &id) {
+            Some(m) => m,
+            None => {
+                log::error!("[panel] alternar_panel id={id} fallo: instancia inexistente");
+                return Err("instancia inexistente".to_string());
+            }
+        };
+        log::info!("[panel] alternar_panel id={id} sale cerrado");
         Ok(PanelDto { ancho: m.ancho, alto: m.alto, abierto: false, lado: m.ubicacion.lado, vertical: m.ubicacion.vertical })
     } else {
-        let m = ventana::decidir_ubicacion_panel(&app, &id).ok_or_else(|| "instancia inexistente".to_string())?;
+        let m = match ventana::decidir_ubicacion_panel(&app, &id) {
+            Some(m) => m,
+            None => {
+                log::error!("[panel] alternar_panel id={id} fallo: instancia inexistente");
+                return Err("instancia inexistente".to_string());
+            }
+        };
         if ventana::crear_o_mostrar_panel(&app, &id).is_none() {
+            log::error!("[panel] alternar_panel id={id} fallo: no se pudo crear la ventana del panel");
             state.marcar_panel(&id, false);
             return Err("no se pudo crear la ventana del panel".to_string());
         }
+        log::info!(
+            "[panel] alternar_panel id={id} sale abierto ancho={} alto={} lado={} vertical={}",
+            m.ancho, m.alto, m.ubicacion.lado, m.ubicacion.vertical
+        );
         Ok(PanelDto { ancho: m.ancho, alto: m.alto, abierto: true, lado: m.ubicacion.lado, vertical: m.ubicacion.vertical })
     }
 }
@@ -421,10 +474,19 @@ pub fn alternar_panel(app: AppHandle, state: State<'_, EstadoApp>, id: String) -
 /// El frontend mide el panel visible y pide el ancho y alto reales de su ventana (sin scroll, sin recortes).
 #[tauri::command]
 pub fn ajustar_panel_alto(app: AppHandle, state: State<'_, EstadoApp>, id: String, ancho: u32, alto: u32) -> Result<PanelDto, String> {
+    log::info!("[panel] ajustar_panel_alto id={id} entra ancho={ancho} alto={alto}");
     if ancho == 0 || alto == 0 {
+        log::info!("[panel] ajustar_panel_alto id={id} sale medida cero");
         return Ok(PanelDto { ancho: 0, alto: 0, abierto: false, lado: String::new(), vertical: String::new() });
     }
-    let m = ventana::ajustar_alto_panel(&app, &id, ancho, alto).ok_or_else(|| "instancia inexistente".to_string())?;
+    let m = match ventana::ajustar_alto_panel(&app, &id, ancho, alto) {
+        Some(m) => m,
+        None => {
+            log::error!("[panel] ajustar_panel_alto id={id} fallo: instancia inexistente o panel cerrado");
+            return Err("instancia inexistente".to_string());
+        }
+    };
+    log::info!("[panel] ajustar_panel_alto id={id} sale");
     Ok(PanelDto { ancho: m.ancho, alto: m.alto, abierto: true, lado: m.ubicacion.lado, vertical: m.ubicacion.vertical })
 }
 

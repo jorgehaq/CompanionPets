@@ -13,6 +13,22 @@ interface VentanaTauri {
 
 const esTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in (window as VentanaTauri);
 
+// Reenvío de la consola al archivo de log: en producción no hay devtools y el fallo del panel
+// solo se ve por aquí (comando `log_ui` del cascarón).
+const orig = { log: console.log, info: console.info, warn: console.warn, error: console.error, debug: console.debug };
+const logUi = (nivel: string, args: unknown[]): void => {
+  if (!esTauri) return;
+  const mensaje = args
+    .map((a) => (typeof a === "string" ? a : a instanceof Error ? a.message : JSON.stringify(a)))
+    .join(" ");
+  invocar("log_ui", { nivel, mensaje }).catch(() => {});
+};
+console.log = (...args: unknown[]) => { orig.log(...args); logUi("info", args); };
+console.info = (...args: unknown[]) => { orig.info(...args); logUi("info", args); };
+console.warn = (...args: unknown[]) => { orig.warn(...args); logUi("warn", args); };
+console.error = (...args: unknown[]) => { orig.error(...args); logUi("error", args); };
+console.debug = (...args: unknown[]) => { orig.debug(...args); logUi("debug", args); };
+
 // Altura útil de pantalla simbólica en modo demo para escalar por proporción_alto (§8.4).
 const ALTO_UTIL_DEMO = 1080;
 const TOPE_ALTO = 0.7; // Q-09: 70 % del alto útil como máximo
@@ -206,7 +222,10 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
 
   // El panel es otra ventana: el muñeco solo pide alternarlo y nunca cambia de tamaño ni de sitio.
   const alternarPanel = (): void => {
-    void invocar<PanelDto>("alternar_panel", { id: actual.id }).catch((e) => console.error("alternar_panel", e));
+    console.info("[panel] clic -> alternar_panel", actual.id);
+    void invocar<PanelDto>("alternar_panel", { id: actual.id })
+      .then((r) => console.info("[panel] alternar_panel devolvió", JSON.stringify(r)))
+      .catch((e) => console.error("alternar_panel", e));
   };
 
   const puenteInstancia: PuenteInstancia = esTauri
@@ -288,14 +307,16 @@ function iniciarPanelSuelto(id: string, estado: EstadoCascaron): void {
 
   const packs = estado.packs_validos;
   let cerrado = false;
-  const medir = (): void => {
-    if (cerrado) return;
+  const medir = (): { ancho: number; alto: number } | null => {
+    if (cerrado) return null;
     const r = panel.elemento.getBoundingClientRect();
     const ancho = Math.round(r.width);
     const alto = Math.round(r.height);
     if (ancho > 0 && alto > 0) {
       void invocar<PanelDto>("ajustar_panel_alto", { id, ancho, alto }).catch(() => {});
+      return { ancho, alto };
     }
+    return null;
   };
 
   const panel: ReturnType<typeof crearPanel> = crearPanel(host, {
@@ -320,6 +341,7 @@ function iniciarPanelSuelto(id: string, estado: EstadoCascaron): void {
     medir();
   };
   panel.abrir();
+  console.info("[panel] montado id=", id, "medida=", JSON.stringify(medir()));
 }
 
 async function pintar(estado: EstadoCascaron, etiqueta: string): Promise<void> {

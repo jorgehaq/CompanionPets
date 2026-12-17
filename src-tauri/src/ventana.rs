@@ -251,6 +251,7 @@ pub fn crear_ventana(app: &AppHandle, inst: &Instancia, pack: &PackValido) -> ta
         .resizable(false)
         .focused(false)
         .visible(false)
+        .devtools(true)
         .build()?;
     aplicar_rect(&ventana, pose.x, pose.y, ancho, alto);
     // La opacidad va solo sobre la capa del sprite (`--opacidad-mascota`); el panel es opaco (RF-021).
@@ -318,6 +319,7 @@ pub fn decidir_ubicacion_panel(app: &AppHandle, id: &str) -> Option<MedidaPanel>
 
 /// Crea la ventana `panel-{id}` si no existe, la posiciona junto al dibujo; reusa la viva al reabrir.
 pub fn crear_o_mostrar_panel(app: &AppHandle, id: &str) -> Option<WebviewWindow> {
+    let t0 = std::time::Instant::now();
     let estado = app.try_state::<EstadoApp>()?;
     let inst = estado.almacen.config().instancias.into_iter().find(|i| i.id == id)?;
     let pack = estado.catalogo.validos.iter().find(|p| p.id == inst.personaje)?;
@@ -331,11 +333,18 @@ pub fn crear_o_mostrar_panel(app: &AppHandle, id: &str) -> Option<WebviewWindow>
     let (x, y) = ubicacion_panel_ventana(pose.x, pose.y, ancho_dibujo, alto_dibujo, &ubic, ancho_win, alto_win);
     let etiqueta = etiqueta_panel(id);
     let existente = app.get_webview_window(&etiqueta).is_some();
+    log::info!("[panel] crear_o_mostrar_panel id={id} rama={}", if existente { "existente" } else { "nueva" });
     let ventana = if existente {
-        app.get_webview_window(&etiqueta)?
+        match app.get_webview_window(&etiqueta) {
+            Some(v) => v,
+            None => {
+                log::error!("[panel] crear_o_mostrar_panel id={id} fallo: la ventana existente desapareció");
+                return None;
+            }
+        }
     } else {
         // Visible desde que se crea: WebView2 no ejecuta la página en ventana oculta y el show dependía de que el frontend midiera.
-        WebviewWindowBuilder::new(app, &etiqueta, WebviewUrl::App("index.html".into()))
+        match WebviewWindowBuilder::new(app, &etiqueta, WebviewUrl::App("index.html".into()))
             .title(format!("CompanionPets · panel · {id}"))
             .transparent(true)
             .decorations(false)
@@ -345,22 +354,34 @@ pub fn crear_o_mostrar_panel(app: &AppHandle, id: &str) -> Option<WebviewWindow>
             .resizable(false)
             .focused(false)
             .visible(true)
+            .devtools(true)
             .inner_size(ancho_win as f64, alto_win as f64)
             .build()
-            .ok()?
+        {
+            Ok(v) => v,
+            Err(e) => {
+                // Aquí se venía colgando el panel: el error de build() quedaba como `None` mudo.
+                log::error!("[panel] crear_o_mostrar_panel id={id} build falló: {e}");
+                return None;
+            }
+        }
     };
+    log::info!("[panel] crear_o_mostrar_panel id={id} aplicar_rect x={x} y={y} w={ancho_win} h={alto_win}");
     aplicar_rect(&ventana, x, y, ancho_win, alto_win);
     let _ = ventana.set_always_on_top(inst.siempre_encima);
     if existente {
         // Reusa la ventana viva: el frontend reabre el panel y reenvía la medida.
-        let _ = ventana.show();
+        let ok = ventana.show().is_ok();
+        log::info!("[panel] crear_o_mostrar_panel id={id} show existente is_ok={ok}");
         let _ = ventana.eval("window.__abrirPanel && window.__abrirPanel()");
     }
+    log::info!("[panel] listo en {:?}", t0.elapsed());
     Some(ventana)
 }
 
 /// Cierra el panel: oculta su ventana (queda viva para reabrir); la ventana del muñeco no se toca.
 pub fn cerrar_para_panel(app: &AppHandle, id: &str) -> Option<MedidaPanel> {
+    log::info!("[panel] cerrar_para_panel id={id} entra");
     let estado = app.try_state::<EstadoApp>()?;
     let inst = estado.almacen.config().instancias.into_iter().find(|i| i.id == id)?;
     let pack = estado.catalogo.validos.iter().find(|p| p.id == inst.personaje)?;
@@ -369,7 +390,10 @@ pub fn cerrar_para_panel(app: &AppHandle, id: &str) -> Option<MedidaPanel> {
     let (ancho, alto) = rect_para(&inst, pack, alto_util);
     let ubicacion = estado.ubicacion_panel(id).unwrap_or_default();
     if let Some(win_panel) = app.get_webview_window(&etiqueta_panel(id)) {
-        let _ = win_panel.hide();
+        let ok = win_panel.hide().is_ok();
+        log::info!("[panel] cerrar_para_panel id={id} hide is_ok={ok}");
+    } else {
+        log::info!("[panel] cerrar_para_panel id={id} sin ventana de panel");
     }
     estado.marcar_panel(id, false);
     Some(MedidaPanel { ancho, alto, ubicacion })
@@ -377,8 +401,10 @@ pub fn cerrar_para_panel(app: &AppHandle, id: &str) -> Option<MedidaPanel> {
 
 /// Guarda el ancho y alto reales del panel medidos por el frontend y ajusta solo su ventana.
 pub fn ajustar_alto_panel(app: &AppHandle, id: &str, ancho: u32, alto: u32) -> Option<MedidaPanel> {
+    log::info!("[panel] ajustar_alto_panel id={id} entra ancho={ancho} alto={alto}");
     let estado = app.try_state::<EstadoApp>()?;
     if !estado.panel_abierto(id) {
+        log::warn!("[panel] ajustar_alto_panel id={id} panel no abierto; se ignora");
         return None;
     }
     let inst = estado.almacen.config().instancias.into_iter().find(|i| i.id == id)?;
@@ -397,7 +423,8 @@ pub fn ajustar_alto_panel(app: &AppHandle, id: &str, ancho: u32, alto: u32) -> O
         let alto_win = alto_medido + PANEL_MARGEN_ALTO;
         let (x, y) = ubicacion_panel_ventana(pose.x, pose.y, ancho_dibujo, alto_dibujo, &ubicacion, ancho_win, alto_win);
         aplicar_rect(&win_panel, x, y, ancho_win, alto_win);
-        let _ = win_panel.show();
+        let show_ok = win_panel.show().is_ok();
+        log::info!("[panel] ajustar_alto_panel id={id} show is_ok={show_ok}");
         let _ = win_panel.set_focus();
     }
     Some(MedidaPanel { ancho: ancho_dibujo, alto: alto_dibujo, ubicacion })

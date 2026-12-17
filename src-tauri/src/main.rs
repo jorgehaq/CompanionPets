@@ -18,6 +18,17 @@ use tauri::Manager;
 /// crear ventanas → bandeja; instancia única sin robar el foco (RF-033).
 fn main() {
     tauri::Builder::default()
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .level(log::LevelFilter::Info)
+                .timezone_strategy(tauri_plugin_log::TimezoneStrategy::UseLocal)
+                .target(tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout))
+                .target(tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir {
+                    file_name: Some("CompanionPets".into()),
+                }))
+                .target(tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Webview))
+                .build(),
+        )
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             ventana::traer_al_frente(app);
         }))
@@ -98,6 +109,7 @@ fn main() {
             comandos::cerrar_panel,
             comandos::ajustar_panel_alto,
             comandos::alternar_panel,
+            comandos::log_ui,
             comandos::hit_test,
             comandos::iniciar_arrastre,
             comandos::soltar_arrastre,
