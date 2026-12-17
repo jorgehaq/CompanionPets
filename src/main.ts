@@ -12,8 +12,10 @@ interface VentanaTauri {
 }
 
 const esTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in (window as VentanaTauri);
-// Flag de módulo: una sola suscripción a `onResized` aunque se remonte la vista.
+// Handler vivo de `onResized`: se sustituye en cada montaje para no capturar estado obsoleto.
+let alRedimensionar: (() => void) | null = null;
 let resizedSuscrito = false;
+let resizedSuscribiendo = false;
 
 // Reenvío de la consola al archivo de log: en producción no hay devtools y el fallo del panel
 // solo se ve por aquí (comando `log_ui` del cascarón).
@@ -193,16 +195,20 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
   cuerpo.dataset.respiracion = motor.estado().respiracion ? "on" : "off";
 
   // En Tauri el dibujo se mide con el alto de la ventana: al redimensionar (cambiar cm), reescala.
-  void (async () => {
-    if (!esTauri || resizedSuscrito) return;
-    resizedSuscrito = true;
-    const { getCurrentWindow } = await import("@tauri-apps/api/window");
-    await getCurrentWindow().onResized(() => {
-      ajustarDibujo();
-      const m = medidasSprite(actual, pack, null);
-      motor.setTamano(m.ancho, m.alto);
-    });
-  })();
+  alRedimensionar = () => {
+    ajustarDibujo();
+    const m = medidasSprite(actual, pack, null);
+    motor.setTamano(m.ancho, m.alto);
+  };
+  if (esTauri && !resizedSuscrito && !resizedSuscribiendo) {
+    resizedSuscribiendo = true;
+    void (async () => {
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      await getCurrentWindow().onResized(() => alRedimensionar?.());
+      resizedSuscrito = true;
+      resizedSuscribiendo = false;
+    })();
+  }
 
   const alAplicar = (nueva: Instancia): void => {
     // Se compara contra el pack montado, no contra `actual.personaje`: si no, un objeto mutado

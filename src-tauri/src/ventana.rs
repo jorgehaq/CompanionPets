@@ -278,26 +278,41 @@ pub fn crear_ventana(app: &AppHandle, inst: &Instancia, pack: &PackValido) -> ta
     Ok(ventana)
 }
 
+/// Convierte la ventana física de una instancia a (x, y, alto) lógicos con la escala del SO.
+pub fn rect_logico(pos: PhysicalPosition<i32>, tam: PhysicalSize<u32>, escala: f64) -> (i32, i32, i32) {
+    let escala = if escala > 0.0 { escala } else { 1.0 };
+    let logico = |v: i32| (v as f64 / escala).round() as i32;
+    (logico(pos.x), logico(pos.y), (tam.height as f64 / escala).round() as i32)
+}
+
 /// Aplica rect, posición efectiva, always-on-top y máscara tras un cambio de la instancia.
-/// La ventana del muñeco es siempre el rect del dibujo; la del panel NO se recoloca aquí
-/// (solo al abrir o medir) para que no salte al cambiar tamaño. La posición del JSON no se toca (D30).
+/// La ventana del muñeco es siempre el rect del dibujo. Al cambiar el alto, ancla el pie y
+/// persiste la nueva `y` una sola vez, para que el panel y el hit-test lean la pose real.
 pub fn aplicar_instancia(app: &AppHandle, inst: &Instancia, pack: &PackValido) {
     let Some(ventana) = app.get_webview_window(&etiqueta_ventana(&inst.id)) else { return };
     let monitores = monitores_de(app);
     let alto_util = instancias::alto_util_de(&inst.monitor, &monitores);
     let (ancho, alto) = rect_para(inst, pack, alto_util);
     let pose = instancias::pose_efectiva(inst, &monitores, ancho as i32, alto as i32);
-    // Al cambiar de tamaño se conserva el pie del dibujo: crece o mengua hacia arriba.
-    let alto_previo_logico = ventana
-        .inner_size()
-        .ok()
-        .map(|t| (t.height as f64 / ventana.scale_factor().unwrap_or(1.0)).round() as i32);
-    let y_final = match alto_previo_logico {
-        Some(previo) if previo != alto as i32 => pose.y + previo - alto as i32,
-        _ => pose.y,
+    let actual = match (ventana.outer_position(), ventana.inner_size(), ventana.scale_factor()) {
+        (Ok(pos), Ok(tam), Ok(escala)) => {
+            let (_, y, alto_actual) = rect_logico(pos, tam, escala);
+            Some((y, alto_actual))
+        }
+        _ => None,
     };
-    if !rect_ya_aplicado(&ventana, pose.x, y_final, ancho, alto) {
-        aplicar_rect(&ventana, pose.x, y_final, ancho, alto);
+    let x_final = pose.x;
+    let y_base = if pose.recolocada { pose.y } else { actual.map(|(y, _)| y).unwrap_or(pose.y) };
+    let alto_actual = actual.map(|(_, alto_actual)| alto_actual);
+    let y_final = instancias::y_anclada_al_pie(y_base, alto_actual, alto as i32);
+    if !rect_ya_aplicado(&ventana, x_final, y_final, ancho, alto) {
+        aplicar_rect(&ventana, x_final, y_final, ancho, alto);
+    }
+    if !pose.recolocada && y_final != inst.y {
+        if let Some(estado) = app.try_state::<EstadoApp>() {
+            let _ = estado.almacen.modificar(|cfg| instancias::set_posicion_y(cfg, &inst.id, y_final));
+            estado.guardar();
+        }
     }
     let _ = ventana.set_always_on_top(inst.siempre_encima);
     registrar_mascara(app, &inst.id, pack);
@@ -305,6 +320,14 @@ pub fn aplicar_instancia(app: &AppHandle, inst: &Instancia, pack: &PackValido) {
         if estado.panel_abierto(&inst.id) {
             if let Some(win_panel) = app.get_webview_window(&etiqueta_panel(&inst.id)) {
                 let _ = win_panel.set_always_on_top(inst.siempre_encima);
+                // El panel vivo se re-ancla con la pose nueva; el muñeco no se toca.
+                let ancho_win = estado.ancho_panel(&inst.id).unwrap_or(PANEL_ANCHO) + PANEL_MARGEN_ALTO;
+                let alto_win = estado.alto_panel(&inst.id).unwrap_or(PANEL_ALTO) + PANEL_MARGEN_ALTO;
+                let monitor = monitores.iter().find(|m| m.nombre == pose.monitor).or_else(|| monitores.first());
+                let alto_panel = estado.alto_panel(&inst.id).unwrap_or(PANEL_ALTO);
+                let ubic = elegir_ubicacion_panel(monitor, x_final, y_final, ancho, alto, alto_panel);
+                estado.marcar_ubicacion_panel(&inst.id, ubic.clone());
+                let _ = colocar_panel(&win_panel, x_final, y_final, ancho, alto, &ubic, ancho_win, alto_win);
             }
         }
     }

@@ -204,7 +204,7 @@ impl EstadoApp {
     }
 
     /// Guarda y, si falla la escritura, avisa una vez por sesión (§8.1).
-    fn guardar(&self) {
+    pub fn guardar(&self) {
         if let Err(e) = self.almacen.marcar() {
             if !self.almacen.escritura_fallo_avisado() {
                 self.avisar(format!("no se pudo guardar config.json: {e}; la sesión sigue en memoria"));

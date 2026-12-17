@@ -221,6 +221,22 @@ pub fn set_siempre_encima(cfg: &mut Config, id: &str, encima: bool) -> Result<In
     Ok(inst.clone())
 }
 
+/// Pie del dibujo en píxeles lógicos: `y_actual + alto_actual`. Anclar ahí al cambiar el alto
+/// mantiene el pie quieto: `y_nuevo = pie - alto_nuevo`. Si el rect no se lee, cae a `pose_y`.
+pub fn y_anclada_al_pie(pose_y: i32, alto_actual: Option<i32>, alto_nuevo: i32) -> i32 {
+    match alto_actual {
+        Some(previo) if previo > 0 && previo != alto_nuevo => pose_y + previo - alto_nuevo,
+        _ => pose_y,
+    }
+}
+
+/// Persiste solo la `y` de una instancia (anclaje al pie al cambiar el tamaño).
+pub fn set_posicion_y(cfg: &mut Config, id: &str, y: i32) -> Result<Instancia, String> {
+    let inst = buscar_mut(cfg, id)?;
+    inst.y = y;
+    Ok(inst.clone())
+}
+
 /// `set_posicion` al soltar el arrastre: si el monitor existe se persiste x/y/monitor;
 /// si no existe, la fila conserva la posición original (D30).
 pub fn set_posicion(
@@ -388,5 +404,14 @@ mod tests {
         assert_eq!(cfg.instancias_huerfanas[0].id, "id");
         assert!(avisos.iter().any(|a| a.contains("huérfanas")));
         assert!(ids_unicos(&cfg));
+    }
+
+    #[test]
+    fn ancla_el_pie_al_cambiar_el_alto() {
+        // Pie en y+alto: al crecer, la y sube; al menguar, baja; con el mismo alto no se mueve.
+        assert_eq!(y_anclada_al_pie(600, Some(378), 189), 789);
+        assert_eq!(y_anclada_al_pie(600, Some(189), 378), 411);
+        assert_eq!(y_anclada_al_pie(600, Some(378), 378), 600);
+        assert_eq!(y_anclada_al_pie(600, None, 189), 600);
     }
 }
