@@ -106,3 +106,5 @@ implementación y es **una sola** herramienta para toda la app (§14 del SDD).
 
 **Regla de cierre de esta ficha:** ningún CA de arriba se escribe como «verde» sin su comando y su salida en
 este chat. Lo que solo se mire a ojo va como **manual**; lo que no se pueda correr en pc, **sin verificar**.
+
+- Panel ⋮ (2026-12-16, plan 062): al abrir, la ventana crece según el hueco del monitor (lado derecha/izquierda, vertical abajo/arriba, con `PANEL_ALTO` 522 px); `PanelDto` lleva `lado` y `vertical`; el sprite se mide con el ancho/alto del DIBUJO que devuelve el DTO (no `window.innerHeight`); el CSS ancla con `[data-panel-lado]` y `[data-panel-vertical]`. El scroll queda solo como último recurso en pantallas de menos de 522 px útiles.
