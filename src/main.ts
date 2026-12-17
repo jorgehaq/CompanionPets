@@ -12,6 +12,8 @@ interface VentanaTauri {
 }
 
 const esTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in (window as VentanaTauri);
+// Flag de módulo: una sola suscripción a `onResized` aunque se remonte la vista.
+let resizedSuscrito = false;
 
 // Reenvío de la consola al archivo de log: en producción no hay devtools y el fallo del panel
 // solo se ve por aquí (comando `log_ui` del cascarón).
@@ -83,7 +85,7 @@ function medidasSprite(inst: Instancia, pack: PackManifest, dibujo: PanelDto | n
   const ratio = pack.tamano_nativo_px.base / pack.tamano_nativo_px.alto;
   if (esTauri && dibujo) return { ancho: dibujo.ancho, alto: dibujo.alto };
   const alto = esTauri
-    ? window.innerHeight
+    ? document.documentElement.clientHeight || window.innerHeight
     : Math.round(Math.min(inst.proporcion_alto * ALTO_UTIL_DEMO, TOPE_ALTO * ALTO_UTIL_DEMO));
   return { ancho: Math.round(alto * ratio), alto };
 }
@@ -189,6 +191,18 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
     },
   });
   cuerpo.dataset.respiracion = motor.estado().respiracion ? "on" : "off";
+
+  // En Tauri el dibujo se mide con el alto de la ventana: al redimensionar (cambiar cm), reescala.
+  void (async () => {
+    if (!esTauri || resizedSuscrito) return;
+    resizedSuscrito = true;
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    await getCurrentWindow().onResized(() => {
+      ajustarDibujo();
+      const m = medidasSprite(actual, pack, null);
+      motor.setTamano(m.ancho, m.alto);
+    });
+  })();
 
   const alAplicar = (nueva: Instancia): void => {
     // Se compara contra el pack montado, no contra `actual.personaje`: si no, un objeto mutado

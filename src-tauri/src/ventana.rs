@@ -60,10 +60,27 @@ pub fn ubicacion_panel_ventana(
         pose_x + ancho_dibujo as i32
     };
     let y = if ubic.vertical == "arriba" {
-        pose_y + alto_dibujo as i32 - alto_ventana_panel as i32
+        // El panel queda pegado por el borde del dibujo: arriba o abajo, no flotando sobre él.
+        pose_y - alto_ventana_panel as i32
     } else {
-        pose_y
+        pose_y + alto_dibujo as i32
     };
+    (x, y)
+}
+
+/// Único sitio que coloca la ventana `panel-{id}` junto al dibujo (al abrir y al medir).
+fn colocar_panel(
+    win_panel: &WebviewWindow,
+    pose_x: i32,
+    pose_y: i32,
+    ancho_dibujo: u32,
+    alto_dibujo: u32,
+    ubic: &PanelUbicacion,
+    ancho_win: u32,
+    alto_win: u32,
+) -> (i32, i32) {
+    let (x, y) = ubicacion_panel_ventana(pose_x, pose_y, ancho_dibujo, alto_dibujo, ubic, ancho_win, alto_win);
+    aplicar_rect(win_panel, x, y, ancho_win, alto_win);
     (x, y)
 }
 
@@ -262,27 +279,31 @@ pub fn crear_ventana(app: &AppHandle, inst: &Instancia, pack: &PackValido) -> ta
 }
 
 /// Aplica rect, posición efectiva, always-on-top y máscara tras un cambio de la instancia.
-/// La ventana del muñeco es siempre el rect del dibujo; el panel es otra ventana y sigue al
-/// muñeco si cambió de sitio o de tamaño. La posición del JSON no se toca (D30).
+/// La ventana del muñeco es siempre el rect del dibujo; la del panel NO se recoloca aquí
+/// (solo al abrir o medir) para que no salte al cambiar tamaño. La posición del JSON no se toca (D30).
 pub fn aplicar_instancia(app: &AppHandle, inst: &Instancia, pack: &PackValido) {
     let Some(ventana) = app.get_webview_window(&etiqueta_ventana(&inst.id)) else { return };
     let monitores = monitores_de(app);
     let alto_util = instancias::alto_util_de(&inst.monitor, &monitores);
     let (ancho, alto) = rect_para(inst, pack, alto_util);
     let pose = instancias::pose_efectiva(inst, &monitores, ancho as i32, alto as i32);
-    if !rect_ya_aplicado(&ventana, pose.x, pose.y, ancho, alto) {
-        aplicar_rect(&ventana, pose.x, pose.y, ancho, alto);
+    // Al cambiar de tamaño se conserva el pie del dibujo: crece o mengua hacia arriba.
+    let alto_previo_logico = ventana
+        .inner_size()
+        .ok()
+        .map(|t| (t.height as f64 / ventana.scale_factor().unwrap_or(1.0)).round() as i32);
+    let y_final = match alto_previo_logico {
+        Some(previo) if previo != alto as i32 => pose.y + previo - alto as i32,
+        _ => pose.y,
+    };
+    if !rect_ya_aplicado(&ventana, pose.x, y_final, ancho, alto) {
+        aplicar_rect(&ventana, pose.x, y_final, ancho, alto);
     }
     let _ = ventana.set_always_on_top(inst.siempre_encima);
     registrar_mascara(app, &inst.id, pack);
     if let Some(estado) = app.try_state::<EstadoApp>() {
         if estado.panel_abierto(&inst.id) {
             if let Some(win_panel) = app.get_webview_window(&etiqueta_panel(&inst.id)) {
-                let ubic = estado.ubicacion_panel(&inst.id).unwrap_or_default();
-                let ancho_win = estado.ancho_panel(&inst.id).unwrap_or(PANEL_ANCHO) + PANEL_MARGEN_ALTO;
-                let alto_win = estado.alto_panel(&inst.id).unwrap_or(PANEL_ALTO) + PANEL_MARGEN_ALTO;
-                let (x, y) = ubicacion_panel_ventana(pose.x, pose.y, ancho, alto, &ubic, ancho_win, alto_win);
-                aplicar_rect(&win_panel, x, y, ancho_win, alto_win);
                 let _ = win_panel.set_always_on_top(inst.siempre_encima);
             }
         }
@@ -330,7 +351,6 @@ pub fn crear_o_mostrar_panel(app: &AppHandle, id: &str) -> Option<WebviewWindow>
     let ubic = estado.ubicacion_panel(id).unwrap_or_default();
     let ancho_win = estado.ancho_panel(id).unwrap_or(PANEL_ANCHO) + PANEL_MARGEN_ALTO;
     let alto_win = estado.alto_panel(id).unwrap_or(PANEL_ALTO) + PANEL_MARGEN_ALTO;
-    let (x, y) = ubicacion_panel_ventana(pose.x, pose.y, ancho_dibujo, alto_dibujo, &ubic, ancho_win, alto_win);
     let etiqueta = etiqueta_panel(id);
     let existente = app.get_webview_window(&etiqueta).is_some();
     log::info!("[panel] crear_o_mostrar_panel id={id} rama={}", if existente { "existente" } else { "nueva" });
@@ -366,8 +386,8 @@ pub fn crear_o_mostrar_panel(app: &AppHandle, id: &str) -> Option<WebviewWindow>
             }
         }
     };
+    let (x, y) = colocar_panel(&ventana, pose.x, pose.y, ancho_dibujo, alto_dibujo, &ubic, ancho_win, alto_win);
     log::info!("[panel] crear_o_mostrar_panel id={id} aplicar_rect x={x} y={y} w={ancho_win} h={alto_win}");
-    aplicar_rect(&ventana, x, y, ancho_win, alto_win);
     let _ = ventana.set_always_on_top(inst.siempre_encima);
     if existente {
         // Reusa la ventana viva: el frontend reabre el panel y reenvía la medida.
@@ -421,8 +441,7 @@ pub fn ajustar_alto_panel(app: &AppHandle, id: &str, ancho: u32, alto: u32) -> O
     if let Some(win_panel) = app.get_webview_window(&etiqueta_panel(id)) {
         let ancho_win = ancho_medido + PANEL_MARGEN_ALTO;
         let alto_win = alto_medido + PANEL_MARGEN_ALTO;
-        let (x, y) = ubicacion_panel_ventana(pose.x, pose.y, ancho_dibujo, alto_dibujo, &ubicacion, ancho_win, alto_win);
-        aplicar_rect(&win_panel, x, y, ancho_win, alto_win);
+        let _ = colocar_panel(&win_panel, pose.x, pose.y, ancho_dibujo, alto_dibujo, &ubicacion, ancho_win, alto_win);
         let show_ok = win_panel.show().is_ok();
         log::info!("[panel] ajustar_alto_panel id={id} show is_ok={show_ok}");
         let _ = win_panel.set_focus();
