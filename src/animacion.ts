@@ -44,6 +44,7 @@ export class MotorAnimacion {
   private base!: Accion;
   private capaBase: HTMLDivElement | null = null;
   private capasLoop: CapaLoop[] = [];
+  private precargadas: HTMLImageElement[] = [];
   private temporizadores = new Map<string, number>();
   private cicloLoop = new Map<string, number>();
   private timerFin: number | null = null;
@@ -104,6 +105,13 @@ export class MotorAnimacion {
       this.capasLoop.push({ accion, el });
     }
 
+    // Precarga de sprites: el cambio a parpadeo.png no debe pintar un frame vacío.
+    for (const a of this.manifest.acciones) {
+      const img = new Image();
+      img.src = this.urlDe(a.sprite);
+      img.decode?.().catch(() => {});
+      this.precargadas.push(img);
+    }
     this.mostrarBase();
     for (const a of this.manifest.acciones) {
       if (esAccionPuntual(a) && !a.es_base) this.programar(a);

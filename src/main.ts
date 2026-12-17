@@ -312,6 +312,13 @@ function iniciarPanelSuelto(id: string, estado: EstadoCascaron): void {
     },
     alMedir: medir,
   });
+  // Reuso: Rust reabre esta ventana viva con `eval`, sin recrear WebView2.
+  const w = window as unknown as { __abrirPanel?: () => void };
+  w.__abrirPanel = () => {
+    cerrado = false; // reabrir tras un cierre con Esc/X no debe silenciar la medida
+    panel.abrir();
+    medir();
+  };
   panel.abrir();
 }
 

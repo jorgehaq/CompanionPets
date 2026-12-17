@@ -25,7 +25,8 @@ export function animarFrames(el: HTMLElement, op: OpcionesFrames, iteraciones: n
       duration: op.frames * op.duracionFrameMs,
       iterations: iteraciones,
       easing: `steps(${op.frames}, jump-end)`,
-      fill: "forwards",
+      // Sin retener el último fotograma: caería una pose fuera del sheet (fondo vacío).
+      fill: "none",
     }
   );
 }

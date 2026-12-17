@@ -316,7 +316,7 @@ pub fn decidir_ubicacion_panel(app: &AppHandle, id: &str) -> Option<MedidaPanel>
     Some(MedidaPanel { ancho, alto, ubicacion })
 }
 
-/// Crea la ventana `panel-{id}` si no existe, la posiciona junto al dibujo y la muestra.
+/// Crea la ventana `panel-{id}` si no existe, la posiciona junto al dibujo; reusa la viva al reabrir.
 pub fn crear_o_mostrar_panel(app: &AppHandle, id: &str) -> Option<WebviewWindow> {
     let estado = app.try_state::<EstadoApp>()?;
     let inst = estado.almacen.config().instancias.into_iter().find(|i| i.id == id)?;
@@ -330,9 +330,12 @@ pub fn crear_o_mostrar_panel(app: &AppHandle, id: &str) -> Option<WebviewWindow>
     let alto_win = estado.alto_panel(id).unwrap_or(PANEL_ALTO) + PANEL_MARGEN_ALTO;
     let (x, y) = ubicacion_panel_ventana(pose.x, pose.y, ancho_dibujo, alto_dibujo, &ubic, ancho_win, alto_win);
     let etiqueta = etiqueta_panel(id);
-    let ventana = match app.get_webview_window(&etiqueta) {
-        Some(v) => v,
-        None => WebviewWindowBuilder::new(app, &etiqueta, WebviewUrl::App("index.html".into()))
+    let existente = app.get_webview_window(&etiqueta).is_some();
+    let ventana = if existente {
+        app.get_webview_window(&etiqueta)?
+    } else {
+        // Oculta: el `show` lo hace `ajustar_alto_panel` cuando el frontend ya midió el panel.
+        WebviewWindowBuilder::new(app, &etiqueta, WebviewUrl::App("index.html".into()))
             .title(format!("CompanionPets · panel · {id}"))
             .transparent(true)
             .decorations(false)
@@ -344,15 +347,18 @@ pub fn crear_o_mostrar_panel(app: &AppHandle, id: &str) -> Option<WebviewWindow>
             .visible(false)
             .inner_size(ancho_win as f64, alto_win as f64)
             .build()
-            .ok()?,
+            .ok()?
     };
     aplicar_rect(&ventana, x, y, ancho_win, alto_win);
     let _ = ventana.set_always_on_top(inst.siempre_encima);
-    let _ = ventana.show();
+    if existente {
+        // Reusa la ventana viva: el frontend reabre el panel y reenvía la medida.
+        let _ = ventana.eval("window.__abrirPanel && window.__abrirPanel()");
+    }
     Some(ventana)
 }
 
-/// Cierra el panel: destruye su ventana; la ventana del muñeco no se toca.
+/// Cierra el panel: oculta su ventana (queda viva para reabrir); la ventana del muñeco no se toca.
 pub fn cerrar_para_panel(app: &AppHandle, id: &str) -> Option<MedidaPanel> {
     let estado = app.try_state::<EstadoApp>()?;
     let inst = estado.almacen.config().instancias.into_iter().find(|i| i.id == id)?;
@@ -363,7 +369,6 @@ pub fn cerrar_para_panel(app: &AppHandle, id: &str) -> Option<MedidaPanel> {
     let ubicacion = estado.ubicacion_panel(id).unwrap_or_default();
     if let Some(win_panel) = app.get_webview_window(&etiqueta_panel(id)) {
         let _ = win_panel.hide();
-        let _ = win_panel.destroy();
     }
     estado.marcar_panel(id, false);
     Some(MedidaPanel { ancho, alto, ubicacion })
@@ -391,6 +396,8 @@ pub fn ajustar_alto_panel(app: &AppHandle, id: &str, ancho: u32, alto: u32) -> O
         let alto_win = alto_medido + PANEL_MARGEN_ALTO;
         let (x, y) = ubicacion_panel_ventana(pose.x, pose.y, ancho_dibujo, alto_dibujo, &ubicacion, ancho_win, alto_win);
         aplicar_rect(&win_panel, x, y, ancho_win, alto_win);
+        let _ = win_panel.show();
+        let _ = win_panel.set_focus();
     }
     Some(MedidaPanel { ancho: ancho_dibujo, alto: alto_dibujo, ubicacion })
 }
