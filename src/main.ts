@@ -258,7 +258,7 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
     alAplicar: (nueva) => {
       alAplicar(nueva);
       // Con el panel abierto, el cascarón pudo cambiar el tamaño; refresca su medida del dibujo.
-      if (esTauri && dibujoPanel) void puentes.instancia.abrirPanel().then(medirPanel).catch(() => {});
+      if (esTauri && dibujoPanel) medirPanel();
     },
     alQuitar,
     alCambiar: () => publicarRuntime(),
@@ -270,8 +270,14 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
   });
 
   const abrirPanel = (): void => {
-    panel.abrir();
-    void puentes.instancia.abrirPanel().then(medirPanel).catch(() => {});
+    // Oculto → medir alto real → el cascarón decide ubicación y redimensiona una vez → mostrar.
+    panel.abrir({ oculto: true });
+    const alto = Math.max(1, Math.round(panel.elemento.getBoundingClientRect().height));
+    void (async () => {
+      await puentes.instancia.abrirPanel();
+      await puentes.instancia.ajustarPanelAlto(alto);
+      panel.mostrar();
+    })().catch(() => {});
   };
   cuerpo.addEventListener("contextmenu", (ev) => {
     ev.preventDefault();

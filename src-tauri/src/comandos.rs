@@ -369,13 +369,13 @@ pub fn set_posicion(app: AppHandle, state: State<'_, EstadoApp>, id: String, x: 
 
 #[tauri::command]
 pub fn abrir_panel(app: AppHandle, state: State<'_, EstadoApp>, id: String) -> Result<PanelDto, String> {
-    let m = ventana::redimensionar_para_panel(&app, &id, true).ok_or_else(|| "instancia inexistente".to_string())?;
+    let m = ventana::decidir_ubicacion_panel(&app, &id).ok_or_else(|| "instancia inexistente".to_string())?;
     Ok(PanelDto { ancho: m.ancho, alto: m.alto, abierto: true, lado: m.ubicacion.lado, vertical: m.ubicacion.vertical })
 }
 
 #[tauri::command]
 pub fn cerrar_panel(app: AppHandle, state: State<'_, EstadoApp>, id: String) -> Result<PanelDto, String> {
-    let m = ventana::redimensionar_para_panel(&app, &id, false).ok_or_else(|| "instancia inexistente".to_string())?;
+    let m = ventana::cerrar_para_panel(&app, &id).ok_or_else(|| "instancia inexistente".to_string())?;
     Ok(PanelDto { ancho: m.ancho, alto: m.alto, abierto: false, lado: m.ubicacion.lado, vertical: m.ubicacion.vertical })
 }
 

@@ -30,6 +30,12 @@ body {
   position: fixed;
 }
 
+/* Panel montado pero aún invisible: se mide antes de que el cascarón redimensione. */
+.panel.preparando {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* Panel a la derecha: dibujo pegado a la izquierda. */
 .ventana-instancia[data-panel-lado="derecha"] .panel {
   right: 8px;

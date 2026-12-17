@@ -33,7 +33,8 @@ export interface OpcionesPanel {
 
 export interface Panel {
   elemento: HTMLElement;
-  abrir(): void;
+  abrir(op?: { oculto?: boolean }): void;
+  mostrar(): void;
   cerrar(): void;
   estaAbierto(): boolean;
   estado(): EstadoPanel;
@@ -220,15 +221,24 @@ export function crearPanel(host: HTMLElement, op: OpcionesPanel): Panel {
 
   // ---------- Visibilidad y foco ----------
 
-  const abrir = (): void => {
+  // `oculto`: monta el panel para medirlo antes de que el cascarón redimensione (un solo redraw).
+  const abrir = (opc?: { oculto?: boolean }): void => {
     if (abierto) return;
     abierto = true;
+    if (opc?.oculto) r.seccion.classList.add("preparando");
     r.seccion.hidden = false;
     host.classList.add("panel-abierto");
     limpiarError();
     pintar();
     op.alCambiar(estado());
-    op.alMedir?.();
+    if (!opc?.oculto) {
+      op.alMedir?.();
+      r.inputNombre.focus();
+    }
+  };
+
+  const mostrar = (): void => {
+    r.seccion.classList.remove("preparando");
     r.inputNombre.focus();
   };
 
@@ -261,6 +271,7 @@ export function crearPanel(host: HTMLElement, op: OpcionesPanel): Panel {
   return {
     elemento: r.seccion,
     abrir,
+    mostrar,
     cerrar,
     estaAbierto: () => abierto,
     estado,

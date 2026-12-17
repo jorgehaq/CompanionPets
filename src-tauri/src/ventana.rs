@@ -277,9 +277,9 @@ pub struct MedidaPanel {
     pub ubicacion: PanelUbicacion,
 }
 
-/// Abre o cierra el panel: al abrir elige lado/vertical según el espacio del monitor y guarda la
-/// ubicación (la usan el hit-test y el cierre). Devuelve el rect del dibujo y la ubicación.
-pub fn redimensionar_para_panel(app: &AppHandle, id: &str, abierto: bool) -> Option<MedidaPanel> {
+/// Decide lado/vertical del panel y lo guarda, sin tocar el tamaño ni la posición de la ventana:
+/// el resize lo hace `ajustar_alto_panel` cuando el frontend mide el panel real (un solo redraw).
+pub fn decidir_ubicacion_panel(app: &AppHandle, id: &str) -> Option<MedidaPanel> {
     let estado = app.try_state::<EstadoApp>()?;
     let inst = estado.almacen.config().instancias.into_iter().find(|i| i.id == id)?;
     let pack = estado.catalogo.validos.iter().find(|p| p.id == inst.personaje)?;
@@ -287,27 +287,30 @@ pub fn redimensionar_para_panel(app: &AppHandle, id: &str, abierto: bool) -> Opt
     let alto_util = instancias::alto_util_de(&inst.monitor, &monitores);
     let (ancho, alto) = rect_para(&inst, pack, alto_util);
     let pose = instancias::pose_efectiva(&inst, &monitores, ancho as i32, alto as i32);
-    if !abierto {
-        let ubicacion = estado.ubicacion_panel(id).unwrap_or_default();
-        if let Some(ventana) = app.get_webview_window(&etiqueta_ventana(id)) {
-            let _ = ventana.set_size(PhysicalSize::new(ancho, alto));
-            let _ = ventana.set_position(PhysicalPosition::new(pose.x, pose.y));
-            let _ = ventana.set_ignore_cursor_events(false);
-        }
-        estado.marcar_panel(id, false);
-        return Some(MedidaPanel { ancho, alto, ubicacion });
-    }
     let monitor = monitores.iter().find(|m| m.nombre == pose.monitor).or_else(|| monitores.first());
     let alto_panel = estado.alto_panel(id).unwrap_or(PANEL_ALTO);
     let ubicacion = elegir_ubicacion_panel(monitor, pose.x, pose.y, ancho, alto, alto_panel);
-    if let Some(ventana) = app.get_webview_window(&etiqueta_ventana(id)) {
-        let (ancho_v, alto_v, x_v, y_v) = ventana_con_panel(pose.x, pose.y, ancho, alto, &ubicacion, alto_panel);
-        let _ = ventana.set_size(PhysicalSize::new(ancho_v, alto_v));
-        let _ = ventana.set_position(PhysicalPosition::new(x_v, y_v));
-        let _ = ventana.set_ignore_cursor_events(false);
-    }
     estado.marcar_panel(id, true);
     estado.marcar_ubicacion_panel(id, ubicacion.clone());
+    Some(MedidaPanel { ancho, alto, ubicacion })
+}
+
+/// Cierra el panel: devuelve la ventana al rect del dibujo en su posición efectiva.
+pub fn cerrar_para_panel(app: &AppHandle, id: &str) -> Option<MedidaPanel> {
+    let estado = app.try_state::<EstadoApp>()?;
+    let inst = estado.almacen.config().instancias.into_iter().find(|i| i.id == id)?;
+    let pack = estado.catalogo.validos.iter().find(|p| p.id == inst.personaje)?;
+    let monitores = monitores_de(app);
+    let alto_util = instancias::alto_util_de(&inst.monitor, &monitores);
+    let (ancho, alto) = rect_para(&inst, pack, alto_util);
+    let pose = instancias::pose_efectiva(&inst, &monitores, ancho as i32, alto as i32);
+    let ubicacion = estado.ubicacion_panel(id).unwrap_or_default();
+    if let Some(ventana) = app.get_webview_window(&etiqueta_ventana(id)) {
+        let _ = ventana.set_size(PhysicalSize::new(ancho, alto));
+        let _ = ventana.set_position(PhysicalPosition::new(pose.x, pose.y));
+        let _ = ventana.set_ignore_cursor_events(false);
+    }
+    estado.marcar_panel(id, false);
     Some(MedidaPanel { ancho, alto, ubicacion })
 }
 
@@ -325,6 +328,10 @@ pub fn ajustar_alto_panel(app: &AppHandle, id: &str, alto_panel: u32) -> Option<
     let pose = instancias::pose_efectiva(&inst, &monitores, ancho as i32, alto as i32);
     let alto_medido = alto_panel.max(1);
     let ubicacion = estado.ubicacion_panel(id).unwrap_or_default();
+    // Mismo alto que el ya aplicado: no se redimensiona (evita el salto de la ventana).
+    if estado.alto_panel(id) == Some(alto_medido) {
+        return Some(MedidaPanel { ancho, alto, ubicacion });
+    }
     estado.marcar_alto_panel(id, alto_medido);
     if let Some(ventana) = app.get_webview_window(&etiqueta_ventana(id)) {
         let (ancho_v, alto_v, x_v, y_v) = ventana_con_panel(pose.x, pose.y, ancho, alto, &ubicacion, alto_medido);
