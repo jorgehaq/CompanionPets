@@ -39,7 +39,7 @@ como datos, y el **consumo en reposo**: la animación no puede mantener la CPU d
 6. **Base y respiración**: la respiración es una transformación de pocos píxeles (`personalidad.respiracion`:
    `amplitud_px` 0–4, `periodo_s` 2–10) aplicada con CSS sobre la base, no un bucle de JavaScript.
 7. **Avance de frames**: con sprite sheet y CSS (`steps()`), o con temporizadores declarados. **Nunca** con un
-   `requestAnimationFrame` continuo (RF-025).
+   `requestAnimationFrame` a mano (RF-025); un personaje con modelo Rive lo dibuja el runtime de Rive con su propio bucle (ficha 006).
 8. **Cambio de ritmo** en el ⋮: se cancelan y se reprograman los temporizadores de **esa** instancia con el
    factor nuevo. Las demás instancias no se tocan. Los tres valores del JSON son `lento` · `normal` · `rapido`
    (sin tilde, §8.1 del SDD); las tildes son de la etiqueta en pantalla.
@@ -117,7 +117,7 @@ cambiar de acción (R-09) y el pivote de una acción no coincide con el de la ba
 | **CA-002-5** | Un pack con acciones inventadas se reproduce sin tocar código | Copiar el pack del burro a `packs\`, reabrir, `powershell -File .\tools\medir.ps1 -Que eventos -Instancia <id> -Segundos 180` | Imprime eventos de `orejas`, `rebuzno` y `cola` (los tres nombres) dentro de los rangos de su manifest |
 | **CA-002-6** | Una acción de tipo desconocido no tumba el pack | Copiar a `packs\` un pack de prueba con una acción `tipo: "speak"` y reabrir | `Get-Process -Name CompanionPets` responde, el personaje se anima con las demás acciones y el panel global dice «acción <id> ignorada» |
 | **CA-002-7** | «Reducir animaciones» quita la respiración y no el parpadeo | Activar «Reducir animaciones» en Windows, reabrir, luego `powershell -File .\tools\medir.ps1 -Que respiracion -Instancia <id>` | Imprime «respiración: desactivada»; manual: el personaje sigue parpadeando y comiendo |
-| **CA-002-8** | No hay bucle de `requestAnimationFrame` continuo | `Select-String -Path .\src\*.ts,.\src\**\*.ts -Pattern "requestAnimationFrame"` | No devuelve ninguna línea en el módulo de animación (o, si devuelve, se justifica en el código con un comentario) |
+| **CA-002-8** | No hay `requestAnimationFrame` a mano (sí lo usa el runtime de Rive) | `Select-String -Path .\src\*.ts,.\src\**\*.ts -Pattern "requestAnimationFrame"` | No devuelve ninguna línea en el código propio de animación; lo que quede dentro del runtime de Rive no cuenta (RF-025) |
 | **CA-002-9** | CPU en reposo con 10 mascotas | `Get-Counter '\Process(CompanionPets*)\% Processor Time' -SampleInterval 1 -MaxSamples 60` | La media de 60 s es **≤ 3 %** (RNF-RENDIMIENTO) |
 | **CA-002-10** | Los sprite sheets cumplen forma y alfa | `powershell -File .\tools\medir.ps1 -Que sprites -Pack packs\bugs-bunny` | Por cada acción: ancho = `ancho_pose × frames` (±0), alto igual en todos los sprites (±0) y esquina con alfa 0 |
 | **CA-002-11** | Quitar una mascota cancela sus temporizadores | Quitar una instancia con una acción en vuelo y ejecutar durante 60 s `powershell -File .\tools\medir.ps1 -Que eventos -Instancia <id>` | Imprime «instancia inexistente» y no hay errores en consola |
@@ -147,8 +147,10 @@ y los códigos `PK-*`; [001](001-ventana-transparente-y-arrastre.md) para el hit
 El movimiento «de caricatura» (sacar la zanahoria del bolsillo, masticar, cruzar los brazos, y en el futuro reaccionar) no se hace con más poses en sprite sheet ni con GIF. El personaje pasa a un **rig de Rive**: un archivo `.riv` con huesos y *state machine*. El sprite sheet queda para el parpadeo y la respiración actuales; la acción `zanahoria` superpuesta (tarea 059) es un puente, no la solución.
 
 Lo que cambia —pendiente, (sin confirmar) hasta medirlo en pc—:
-- **Contrato del pack (ficha 005):** el personaje admite un modelo Rive además de los sprites; sigue siendo una carpeta.
-- **RF-025 («sin `requestAnimationFrame` continuo»):** el runtime de Rive trae su propio bucle de dibujo. Se reescribe la regla para permitir su renderer y seguir vetando los bucles JS a mano.
+- **Reparto:** queda en **sprite sheet** la respiración y el parpadeo (más la pose base); pasa a **Rive** sacar la zanahoria del bolsillo, masticar, cruzar los brazos, mirar y los estímulos por inputs (trigger, booleano, número). Detalle en la ficha 006.
+- **Contrato del pack (ficha 005):** campo opcional `rive` `{archivo, state_machine}` — ruta relativa sin `..`, debe existir y terminar en `.riv`; sin `rive` el pack funciona igual que hoy. Código nuevo `PK-11` (por implementar, no implementado).
+- **RF-025 reescrito:** el runtime de Rive trae su propio bucle de dibujo; se permite su renderer y se siguen vetando los `requestAnimationFrame` a mano. Los sprites siguen por CSS/temporizadores declarados.
+- **RF-035 nuevo:** los inputs de la state machine (trigger, booleano, número) se disparan desde TypeScript; un agente o un temporizador puede dispararlos.
 - **Regla «sin `.gif` animado»:** se mantiene. GIF = bucle cerrado sin estados.
 - **Puente con IA:** la state machine se dirige por **inputs** (trigger, booleano, número) desde TypeScript; un agente decide el input («mira», «saca la zanahoria», «habla») y el personaje reacciona sin cortes.
 ```

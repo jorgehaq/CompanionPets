@@ -67,7 +67,7 @@ del pack) y 001 (la ventana).
 | 3 | [Alcance](#3-alcance) | 3.1 dentro · 3.2 fuera, con el motivo de cada no-objetivo | redactado |
 | 4 | [Actores y casos de uso](#4-actores-y-casos-de-uso) | Jorge, instancia, motor, autor de packs, Windows | redactado |
 | 5 | [Conceptos y vocabulario](#5-conceptos-y-vocabulario) | personaje · pack · instancia · acción · tamaño en cm · proporción | redactado |
-| 6 | [Requisitos funcionales](#6-requisitos-funcionales) | RF-001 … RF-034 | redactado |
+| 6 | [Requisitos funcionales](#6-requisitos-funcionales) | RF-001 … RF-035 | redactado |
 | 7 | [Requisitos no funcionales](#7-requisitos-no-funcionales) | RNF-TEMA · RNF-RAM por número de mascotas · RNF-ESTRUCTURA · RNF-TAMANO · RNF-PLATAFORMA · RNF-ACCESIBILIDAD · RNF-RENDIMIENTO · RNF-ROBUSTEZ · RNF-PRIVACIDAD | redactado |
 | 8 | [Modelo de datos](#8-modelo-de-datos) | `config.json` versionado con `instancias[]` · `manifest.json` del pack · conversión cm ↔ proporción (D23) | redactado |
 | 9 | [Interfaces](#9-interfaces) | ventana por mascota · panel ⋮ por mascota · panel global de bandeja · IPC. Sin API de red | redactado |
@@ -359,7 +359,8 @@ comando o manual está en §14 y en la ficha correspondiente.
 | **RF-022** | El motor reproduce las acciones del pack **según los rangos del manifest y el ritmo de la instancia**: cada cuánto se dispara (aleatorio dentro del rango), cuánto dura cada frame y cuántas veces se repite. | Con el manifest de Bugs en ritmo normal, en 60 s se cuentan entre 8 y 20 parpadeos y, en 3 min, entre 3 y 9 eventos de zanahoria; ninguno con el ojo cerrado más de ~200 ms y cada zanahoria de 1–2 s. |
 | **RF-023** | La **personalidad de Bugs Bunny es requisito firme** (D17, cerrada por Jorge): pose base quieto con brazos cruzados, respiración de pocos píxeles (±1–2 px), parpadeo cada 3–7 s con el párpado cerrado 120 ms, zanahoria cada 20–60 s masticada 1–2 s. Esos valores los declara **su pack**, y el pack de fábrica los trae exactamente así. | El manifest de fábrica declara `cada_min_s: 3` / `cada_max_s: 7` para el parpadeo con `duracion_frame_ms: 120` en el frame de ojo cerrado, y `20` / `60` con 1–2 s de masticación para la zanahoria. Se comprueba en el JSON **y** en pantalla (§14). |
 | **RF-024** | La respiración se desactiva si el sistema tiene «reducir animaciones» activo; el parpadeo y la zanahoria **se mantienen**. | Con «reducir animaciones» activo, el personaje sigue visible, sin balanceo, y sigue parpadeando y comiendo. |
-| **RF-025** | La animación no se recalcula por frame a 60 fps: los frames avanzan por CSS/temporizadores declarados, no por un bucle de JavaScript continuo (RNF-RENDIMIENTO). | En reposo, el consumo de CPU del conjunto se mantiene en el umbral de RNF-RENDIMIENTO medido con `Get-Counter`; no hay bucle de `requestAnimationFrame` continuo en el código. |
+| **RF-025** | La animación no se recalcula por frame a 60 fps con un bucle de JavaScript propio: los sprites avanzan por CSS/temporizadores declarados; un personaje con modelo Rive lo dibuja el runtime de Rive con su propio bucle, y sigue prohibido `requestAnimationFrame` a mano (RNF-RENDIMIENTO). | En reposo, el consumo de CPU del conjunto se mantiene en el umbral de RNF-RENDIMIENTO medido con `Get-Counter`; no hay `requestAnimationFrame` a mano en el código propio (el que use el runtime de Rive no cuenta). |
+| **RF-035** | **Estímulos**: la state machine de un modelo Rive recibe inputs (trigger, booleano, número) desde TypeScript; un agente o un temporizador puede dispararlos. | Con un pack con `rive`, disparar un input desde TypeScript (p. ej. el trigger «mira») cambia lo que se ve en pantalla según la state machine; sin input, la mascota sigue en reposo. |
 
 ### 6.5 Configuración, persistencia y operación
 
@@ -378,7 +379,8 @@ comando o manual está en §14 y en la ficha correspondiente.
 **Trazabilidad interna.** Cada RF tiene **una** ficha dueña (la que lleva su criterio de aceptación `CA-*`) y,
 si hace falta, una ficha que lo consume. El mapa completo está en la tabla final «Fichas de feature»; el
 resumen: RF-001…RF-006 → 005 · RF-007…RF-011, RF-017, RF-018, RF-021, RF-026, RF-027, RF-030…RF-032 → 003 ·
-RF-012…RF-016, RF-019, RF-033, RF-034 → 001 · RF-020, RF-022…RF-025 → 002 · RF-028 y RF-029 → 004. Comprobación: ningún RF se queda
+RF-012…RF-016, RF-019, RF-033, RF-034 → 001 · RF-020, RF-022…RF-025 → 002 · RF-028 y RF-029 → 004 ·
+RF-035 → 006. Comprobación: ningún RF se queda
 sin ficha y ninguna ficha cita un RF que no exista (§16).
 
 ## 7. Requisitos no funcionales
@@ -462,7 +464,8 @@ posición del slider (el slider no es la única forma de saber el valor).
 
 Con 10 mascotas visibles y ningún panel abierto, la app no debe mantener la CPU despierta: objetivo de
 **≤ 3 % de CPU sostenido** en el conjunto, medido como media de 60 s con `Get-Counter`. Consecuencia de diseño:
-los frames avanzan por CSS/temporizadores declarados, no por un bucle de JavaScript a 60 fps (RF-025).
+los sprites avanzan por CSS/temporizadores declarados, no por un bucle de JavaScript propio a 60 fps; un
+personaje con modelo Rive lo dibuja el runtime de Rive con su propio bucle (RF-025).
 
 ### RNF-ROBUSTEZ — Un pack roto no puede tumbar la app
 
@@ -773,7 +776,9 @@ Para cada instancia, el motor:
    temporizador: es la base o un bucle permanente.
 
 Los frames avanzan con CSS (sprite sheet + `steps()`), con el reloj del navegador, **no** con un bucle de
-`requestAnimationFrame` continuo (RF-025). La base y la respiración usan transformaciones de pocos píxeles.
+`requestAnimationFrame` a mano (RF-025); un personaje con modelo Rive lo dibuja el runtime de Rive con su
+propio bucle y su state machine recibe inputs desde TypeScript (RF-035). La base y la respiración usan
+transformaciones de pocos píxeles.
 
 **Decisión: las acciones son genéricas (D22).** El `tipo` es informativo y solo tres valores tienen
 consecuencia hoy: `loop` (se queda), `puntual` (se dispara y vuelve a la base) y los que el motor no conozca
@@ -828,8 +833,8 @@ packs/bugs-bunny/
 ```
 
 Reglas de la carpeta: el nombre de la carpeta es libre (el `id` manda); los `sprite` son **rutas relativas a la
-carpeta del pack** y no pueden salir de ella; solo se admiten `.json` y `.png` (los `.json` que no sean el
-manifest se ignoran). Nada de ejecutables, scripts, `.url` ni accesos directos.
+carpeta del pack** y no pueden salir de ella; se admiten `.json`, `.png` y, con `rive`, el `.riv` declarado
+(los `.json` que no sean el manifest se ignoran). Nada de ejecutables, scripts, `.url` ni accesos directos.
 
 ### 11.2 `manifest.json` campo a campo
 
@@ -853,6 +858,7 @@ manifest se ignoran). Nada de ejecutables, scripts, `.url` ni accesos directos.
 | `acciones[].veces` | entero | no | ≥ 1, defecto `1` | ≤ 0 → se usa `1` y se avisa |
 | `personalidad.pose_base` | string | **sí** | `id` de una acción del propio pack | No existe → se usa la acción marcada `es_base` (`PK-09`) |
 | `personalidad.respiracion` | objeto `{activa, amplitud_px, periodo_s}` | no | `amplitud_px` 0–4, `periodo_s` 2–10 | Fuera de rango → se recorta; ausente → `{activa:true, amplitud_px:2, periodo_s:4}` |
+| `rive` | objeto `{archivo, state_machine}` | no | `archivo` ruta relativa a la carpeta del pack, sin `..`, debe existir y terminar en `.riv`; `state_machine` nombre de la máquina | Inválido o ausente el `.riv` → rechazo `PK-11`; sin `rive` el pack funciona igual (solo sprites) |
 | **cualquier campo con scripts** | — | — | claves `script`, `exec`, `command`, `bat`, `ps1` o rutas absolutas | **pack rechazado** (`PK-04`): el motor no ejecuta código (RF-004) |
 
 ### 11.3 Motivos de descarte (lo que se ve en el panel global)
@@ -869,8 +875,9 @@ manifest se ignoran). Nada de ejecutables, scripts, `.url` ni accesos directos.
 | `PK-08` | `frames`/`duracion_frame_ms` incompatibles | «pack descartado: <carpeta> — la acción <id> no tiene frames válidos» |
 | `PK-09` | Base/`personalidad`/rangos incoherentes | «pack descartado» o «aviso» según el caso, con el campo |
 | `PK-10` | Acción de tipo desconocido | «personaje <nombre>: acción <id> ignorada (tipo <tipo> desconocido)» — **el pack sigue** |
+| `PK-11` | El campo `rive` es inválido o el `.riv` no existe | «pack descartado: <carpeta> — el modelo Rive <ruta> no existe o no es válido» |
 
-`PK-01`…`PK-09` descartan el pack. `PK-10` solo descarta la acción. **Ninguno de los diez impide arrancar.**
+`PK-01`…`PK-09` descartan el pack. `PK-10` solo descarta la acción. `PK-11` descarta el pack. **Ninguno de los once impide arrancar.**
 
 ### 11.4 El pack de fábrica: Bugs Bunny
 
@@ -1030,7 +1037,7 @@ haberlo corrido en pc**; lo que no se pueda probar se marca «sin verificar», n
 | **PT-30** | Reinstalar sobre una instalación con mascotas | comando | Instalar con 3 mascotas puestas y leer el JSON → las 3 siguen con sus posiciones |
 | **PT-31** | El `.exe` movido de carpeta | manual | Copiar `.exe` + `packs\` a otra carpeta → arranca con el pack de fábrica; copiar solo el `.exe` → arranca con los packs de usuario y avisa del de fábrica |
 | **PT-32** | Prioridad del pack de usuario sobre el de fábrica | comando | Duplicar `bugs-bunny` en la carpeta de usuario → `tools\medir.ps1 -Que packs -Id bugs-bunny` lista **una** entrada, la de usuario (RF-001, D20) |
-| **PT-33** | Los diez códigos `PK-*` con su texto | comando | Batería de packs de prueba, uno por código → `tools\medir.ps1 -Que descartes` imprime una línea por caso con `<carpeta>` y el texto de §11.3 |
+| **PT-33** | Los once códigos `PK-*` con su texto | comando | Batería de packs de prueba, uno por código → `tools\medir.ps1 -Que descartes` imprime una línea por caso con `<carpeta>` y el texto de §11.3 (`PK-11` por implementar) |
 | **PT-34** | Catálogo sin descartados y con miniatura | comando + manual | `tools\medir.ps1 -Que catalogo` y abrir «Añadir mascota» en la bandeja → los descartados no aparecen (RF-003) |
 | **PT-35** | La instancia es la unidad: dos del mismo personaje, con valores distintos | comando | Crear dos instancias de `bugs-bunny`, poner una a 5 cm y otra a 15 cm en sitios distintos, reabrir → `tools\medir.ps1 -Que instancias` imprime dos filas con `id` distintos y cada una con sus valores (RF-008) |
 | **PT-36** | Independencia entre instancias: ritmo, opacidad y siempre encima no se contagian | comando | Con tres mascotas, cambiar ritmo y opacidad de la primera y apagar su «siempre encima» → `tools\medir.ps1 -Que instancias` muestra la primera con los valores nuevos y las otras dos intactos (RF-007, RF-019, RF-021) |
@@ -1234,6 +1241,7 @@ Con esos seis puntos firmados, el SDD se considera aprobado y se pasa a implemen
 | 003 | [configuracion-y-persistencia](features/003-configuracion-y-persistencia.md) | `config.json` con `instancias[]`, panel ⋮ por mascota, panel global mínimo, tema oscuro medido | RF-007, RF-008, RF-009, RF-010, RF-011, RF-017, RF-018, RF-021, RF-026, RF-027, RF-030, RF-031, RF-032 |
 | 004 | [empaquetado-y-arranque](features/004-empaquetado-y-arranque.md) | Build en pc, `.exe`/`.msi`, paquete de packs, arranque con Windows, RAM con 1 y 10 mascotas | RF-028, RF-029, RNF-RAM, RNF-TAMANO, RNF-RENDIMIENTO |
 | 005 | [catalogo-de-packs-de-personajes](features/005-catalogo-de-packs-de-personajes.md) | Pack declarativo, descubrimiento, validación y rechazo con motivo, catálogo, Bugs y el burro de Shrek | RF-001, RF-002, RF-003, RF-004, RF-005, RF-006 |
+| 006 | [animacion-con-rive](features/006-animacion-con-rive.md) | Animación con Rive: runtime, inputs de la state machine, `rive` en el manifest; implementación en otra vuelta | RF-025, RF-035 |
 
 **Cierre de la trazabilidad (paso 012).** Se recorrieron el encargo de la cadena (§16.1) y el requerimiento en
 bruto del chat (§16.2): **55 frases con destino** (24 del encargo, 31 del texto en bruto), **6 descartes con su

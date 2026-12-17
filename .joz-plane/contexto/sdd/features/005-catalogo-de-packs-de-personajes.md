@@ -57,9 +57,10 @@ packs/bugs-bunny/
     └── zanahoria.png
 ```
 
-**Reglas de la carpeta:** `sprite` son rutas **relativas a la carpeta del pack** y no pueden salir de ella; solo
-se admiten `.json` y `.png` (los `.json` que no sean el manifest se ignoran); nada de ejecutables, scripts,
-`.url` ni accesos directos. **El motor no ejecuta código de un pack** (RF-004).
+**Reglas de la carpeta:** `sprite` son rutas **relativas a la carpeta del pack** y no pueden salir de ella; se
+admiten `.json`, `.png` y, si el manifest declara `rive`, el `.riv` referenciado (los `.json` que no sean el
+manifest se ignoran); nada de ejecutables, scripts, `.url` ni accesos directos. **El motor no ejecuta código de
+un pack** (RF-004).
 
 | Campo | Tipo | Obligatorio | Validación | Si falla |
 |---|---|---|---|---|
@@ -81,11 +82,12 @@ se admiten `.json` y `.png` (los `.json` que no sean el manifest se ignoran); na
 | `acciones[].veces` | entero | no | ≥ 1, defecto `1` | ≤ 0 → se usa `1` y se avisa |
 | `personalidad.pose_base` | string | **sí** | `id` de una acción del propio pack | No existe → se usa la marcada `es_base` |
 | `personalidad.respiracion` | `{activa, amplitud_px, periodo_s}` | no | `amplitud_px` 0–4, `periodo_s` 2–10 | Fuera de rango → se recorta; ausente → `{activa:true, amplitud_px:2, periodo_s:4}` |
+| `rive` | `{archivo, state_machine}` | no | `archivo` es ruta relativa a la carpeta del pack, sin `..`, debe existir y terminar en `.riv`; `state_machine` nombre de la máquina | Inválido o ausente el archivo → rechazo `PK-11` (por implementar); **sin `rive` el pack funciona igual que hoy** (solo sprites) |
 | **claves de ejecución** (`script`, `exec`, `command`, `bat`, `ps1`) o rutas absolutas | — | — | prohibidas | **rechazo `PK-04`** (RF-004) |
 
 ## Validación, errores y rechazo con motivo
 
-Diez códigos, y **ninguno impide arrancar** (RNF-ROBUSTEZ). Texto exacto en §11.3 del SDD.
+Once códigos, y **ninguno impide arrancar** (RNF-ROBUSTEZ). Texto exacto en §11.3 del SDD.
 
 | Código | Qué pasó | Texto para Jorge |
 |---|---|---|
@@ -99,9 +101,15 @@ Diez códigos, y **ninguno impide arrancar** (RNF-ROBUSTEZ). Texto exacto en §1
 | `PK-08` | `frames` / `duracion_frame_ms` incompatibles | «pack descartado: <carpeta> — la acción <id> no tiene frames válidos» |
 | `PK-09` | Base, `personalidad` o rangos incoherentes | «pack descartado» o «aviso», según el caso, con el campo |
 | `PK-10` | Acción de tipo desconocido | «personaje <nombre>: acción <id> ignorada (tipo <tipo> desconocido)» — **el pack sigue** |
+| `PK-11` | El campo `rive` es inválido o el `.riv` no existe | «pack descartado: <carpeta> — el modelo Rive <ruta> no existe o no es válido» — **por implementar, no implementado** |
 
-`PK-01`…`PK-09` descartan el **pack**; `PK-10` descarta solo la **acción**. La validación es una función
+`PK-01`…`PK-09` y `PK-11` descartan el **pack**; `PK-10` descarta solo la **acción**. La validación es una función
 **pura** (entra JSON, sale veredicto con motivo): por eso se puede probar sin abrir ventanas ni pantalla.
+
+**El campo `rive` (opcional, por implementar, no implementado).** Un pack puede declarar
+`"rive": { "archivo": "bugs.riv", "state_machine": "principal" }` para añadir un modelo Rive (ficha 006). Hoy el
+motor lo ignora: sin `rive` el pack funciona igual que siempre; con `rive`, si `archivo` no es una ruta relativa
+sin `..`, no existe o no termina en `.riv`, se rechaza con `PK-11` en la vuelta en que se implemente.
 
 ## Casos borde y errores
 
@@ -135,6 +143,7 @@ Diez códigos, y **ninguno impide arrancar** (RNF-ROBUSTEZ). Texto exacto en §1
 | **CA-005-9** | El catálogo no muestra descartados | `powershell -File .\tools\medir.ps1 -Que catalogo` | Los `id` descartados **no** aparecen en la lista de la bandeja ni en el selector del ⋮ |
 | **CA-005-10** | El contrato es genérico (prueba del burro) | Con el pack de Bugs sin tocar: copiar el burro, instanciarlo, cambiarle el tamaño en cm y quitarlo, luego `git status --short src-tauri src` | Ninguna modificación de código; el burro se lista, se anima, se redimensiona y se quita como cualquier mascota |
 | **CA-005-11** | La validación es pura y testeable sin abrir la app | `npm run test -- packs` (o el runner que se fije al implementar) | La batería del módulo `packs` imprime casos y **pasa**; no abre ventanas |
+| **CA-005-12** | El campo `rive` se valida y el `.riv` inválido descarta el pack | `powershell -File .\tools\medir.ps1 -Que descartes` con un pack que declara `rive.archivo` inexistente o fuera de la carpeta | **Por implementar, no implementado**: debe imprimir `PK-11` y no listar el pack; hoy el campo `rive` se ignora y el pack se lista igual |
 
 ## Plan de pruebas
 
@@ -143,7 +152,7 @@ Diez códigos, y **ninguno impide arrancar** (RNF-ROBUSTEZ). Texto exacto en §1
 | **PT-06** | Acciones propias de otro pack sin tocar código | comando + manual | Copiar el pack del burro a `packs\`, reabrir → se lista; `tools\medir.ps1 -Que eventos -Segundos 180` y observación de `orejas`, `rebuzno`, `cola` (CA-005-7, CA-005-10) |
 | **PT-07** | Pack roto no tumba la app | comando | Carpeta con manifest inválido → `Get-Process -Name CompanionPets` responde y el panel global muestra `PK-0x` (CA-005-4, CA-005-5, CA-005-6) |
 | **PT-32** | Prioridad usuario sobre fábrica | comando | Duplicar `bugs-bunny` en la carpeta de usuario y `tools\medir.ps1 -Que packs -Id bugs-bunny` (CA-005-3) |
-| **PT-33** | Los diez códigos `PK-*` con su texto | comando | Batería de packs de prueba, uno por código; `tools\medir.ps1 -Que descartes` imprime una línea por caso (CA-005-5) |
+| **PT-33** | Los once códigos `PK-*` con su texto | comando | Batería de packs de prueba, uno por código; `tools\medir.ps1 -Que descartes` imprime una línea por caso (CA-005-5, CA-005-12 para `PK-11`) |
 | **PT-34** | Catálogo sin descartados y con miniatura | comando + manual | `tools\medir.ps1 -Que catalogo` y abrir «Añadir mascota» en la bandeja (CA-005-9) |
 | **PT-25** | Sprite sheets coherentes entre poses (R-09) | comando | `tools\medir.ps1 -Que sprites -Pack packs\bugs-bunny` (ficha 002, CA-002-10): un pack que no lo cumpla se corrige antes de entrar al catálogo |
 
