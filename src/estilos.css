@@ -25,10 +25,9 @@ body {
   justify-content: flex-start;
 }
 
-/* El panel llena el alto de la ventana; el scroll queda solo como último recurso en pantallas muy bajas. */
+/* El tamaño del panel lo pone la ventana (alto real medido por el cascarón). */
 .ventana-instancia .panel {
   position: fixed;
-  max-height: calc(100vh - 16px);
 }
 
 /* Panel a la derecha: dibujo pegado a la izquierda. */
@@ -174,8 +173,6 @@ body {
   top: 8px;
   right: calc(-280px - 8px);
   width: 280px;
-  max-height: calc(100vh - 16px);
-  overflow-y: auto;
   background: var(--fondo);
   border: 1px solid var(--borde);
   border-radius: 8px;

@@ -27,6 +27,8 @@ export interface OpcionesPanel {
   alQuitar: () => void;
   alCambiar: (estado: EstadoPanel) => void;
   alCerrar: () => void;
+  /** Avisa tras un cambio de tamaño visible del panel (abrir/cerrar, error, confirmación). */
+  alMedir?: () => void;
 }
 
 export interface Panel {
@@ -77,10 +79,12 @@ export function crearPanel(host: HTMLElement, op: OpcionesPanel): Panel {
   const mostrarError = (mensaje: string): void => {
     r.errorEl.textContent = `! ${mensaje}`;
     r.errorEl.hidden = false;
+    op.alMedir?.();
   };
   const limpiarError = (): void => {
     r.errorEl.hidden = true;
     r.errorEl.textContent = "";
+    op.alMedir?.();
   };
 
   const estado = (): EstadoPanel => {
@@ -119,6 +123,7 @@ export function crearPanel(host: HTMLElement, op: OpcionesPanel): Panel {
     pintar();
     op.alAplicar(inst);
     op.alCambiar(estado());
+    op.alMedir?.();
   };
 
   const conError = async (accion: () => Promise<void>, que: string): Promise<void> => {
@@ -197,10 +202,12 @@ export function crearPanel(host: HTMLElement, op: OpcionesPanel): Panel {
   r.interruptor.addEventListener("click", () => void aplicarEncima(!inst.siempre_encima));
   r.btnQuitar.addEventListener("click", () => {
     r.confirmacion.hidden = false;
+    op.alMedir?.();
     r.btnConfirmar.focus();
   });
   r.btnCancelar.addEventListener("click", () => {
     r.confirmacion.hidden = true;
+    op.alMedir?.();
     r.btnQuitar.focus();
   });
   r.btnConfirmar.addEventListener("click", () => {
@@ -221,6 +228,7 @@ export function crearPanel(host: HTMLElement, op: OpcionesPanel): Panel {
     limpiarError();
     pintar();
     op.alCambiar(estado());
+    op.alMedir?.();
     r.inputNombre.focus();
   };
 
@@ -232,6 +240,7 @@ export function crearPanel(host: HTMLElement, op: OpcionesPanel): Panel {
     host.classList.remove("panel-abierto");
     op.alCambiar(estado());
     op.alCerrar();
+    op.alMedir?.();
   };
 
   // `Esc` cierra la confirmación si está abierta; si no, el panel y devuelve el foco al personaje.

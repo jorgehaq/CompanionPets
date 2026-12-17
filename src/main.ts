@@ -200,8 +200,9 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
     motor.setTamano(dto.ancho, dto.alto);
   };
 
-  const puentes: { instancia: PuenteInstancia; panel: PuentePanel } = !esTauri
-    ? { instancia: puenteDemo(actual), panel: puentePanelDemo(actual) }
+  type PuenteInstanciaConPanel = PuenteInstancia & { ajustarPanelAlto(alto: number): Promise<void> };
+  const puentes: { instancia: PuenteInstanciaConPanel; panel: PuentePanel } = !esTauri
+    ? { instancia: { ...puenteDemo(actual), ajustarPanelAlto: async () => {} }, panel: puentePanelDemo(actual) }
     : {
         instancia: {
           abrirPanel: async () => {
@@ -213,6 +214,9 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
             const dto = await invocar<PanelDto>("cerrar_panel", { id: actual.id });
             aplicarPanel(dto);
             return dto;
+          },
+          ajustarPanelAlto: async (alto) => {
+            await invocar<PanelDto>("ajustar_panel_alto", { id: actual.id, alto });
           },
           setPosicion: async (x, y, monitor) => invocar<Instancia>("set_posicion", { id: actual.id, x, y, monitor }),
           iniciarArrastre: async () => void (await invocar("iniciar_arrastre", { id: actual.id })),
@@ -239,6 +243,13 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
         },
       };
 
+  // El alto real del panel visible fija el de la ventana: así no hay scroll ni recorte.
+  const medirPanel = (): void => {
+    if (!esTauri || !panel || !panel.estaAbierto()) return;
+    const alto = Math.round(panel.elemento.getBoundingClientRect().height);
+    if (alto > 0) void puentes.instancia.ajustarPanelAlto(alto).catch(() => {});
+  };
+
   const panel: ReturnType<typeof crearPanel> = crearPanel(mascota, {
     instancia: actual,
     packs,
@@ -247,7 +258,7 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
     alAplicar: (nueva) => {
       alAplicar(nueva);
       // Con el panel abierto, el cascarón pudo cambiar el tamaño; refresca su medida del dibujo.
-      if (esTauri && dibujoPanel) void puentes.instancia.abrirPanel().catch(() => {});
+      if (esTauri && dibujoPanel) void puentes.instancia.abrirPanel().then(medirPanel).catch(() => {});
     },
     alQuitar,
     alCambiar: () => publicarRuntime(),
@@ -255,11 +266,12 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
       cuerpo.focus();
       void puentes.instancia.cerrarPanel().catch(() => {});
     },
+    alMedir: medirPanel,
   });
 
   const abrirPanel = (): void => {
     panel.abrir();
-    void puentes.instancia.abrirPanel().catch(() => {});
+    void puentes.instancia.abrirPanel().then(medirPanel).catch(() => {});
   };
   cuerpo.addEventListener("contextmenu", (ev) => {
     ev.preventDefault();

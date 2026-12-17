@@ -59,6 +59,8 @@ pub struct EstadoApp {
     paneles: Mutex<HashSet<String>>,
     /// Lado/vertical del panel abierto por instancia (los usa el hit-test y el cierre).
     ubicaciones: Mutex<HashMap<String, PanelUbicacion>>,
+    /// Alto real del panel medido por el frontend (px), para dimensionar la ventana sin scroll.
+    altos_panel: Mutex<HashMap<String, u32>>,
     /// Offset cursor–ventana de cada mascota mientras se arrastra: el cascarón mueve la ventana.
     arrastres: Mutex<HashMap<String, (f64, f64)>>,
     saliendo: Mutex<bool>,
@@ -73,6 +75,7 @@ impl EstadoApp {
             mascaras: Mutex::new(ventana::mapa_vacio()),
             paneles: Mutex::new(HashSet::new()),
             ubicaciones: Mutex::new(HashMap::new()),
+            altos_panel: Mutex::new(HashMap::new()),
             arrastres: Mutex::new(HashMap::new()),
             saliendo: Mutex::new(false),
         }
@@ -110,6 +113,9 @@ impl EstadoApp {
             if let Ok(mut u) = self.ubicaciones.lock() {
                 u.remove(id);
             }
+            if let Ok(mut a) = self.altos_panel.lock() {
+                a.remove(id);
+            }
         }
     }
 
@@ -120,6 +126,16 @@ impl EstadoApp {
     pub fn marcar_ubicacion_panel(&self, id: &str, ubicacion: PanelUbicacion) {
         if let Ok(mut u) = self.ubicaciones.lock() {
             u.insert(id.to_string(), ubicacion);
+        }
+    }
+
+    pub fn alto_panel(&self, id: &str) -> Option<u32> {
+        self.altos_panel.lock().ok().and_then(|a| a.get(id).copied())
+    }
+
+    pub fn marcar_alto_panel(&self, id: &str, alto: u32) {
+        if let Ok(mut a) = self.altos_panel.lock() {
+            a.insert(id.to_string(), alto);
         }
     }
 
@@ -361,6 +377,16 @@ pub fn abrir_panel(app: AppHandle, state: State<'_, EstadoApp>, id: String) -> R
 pub fn cerrar_panel(app: AppHandle, state: State<'_, EstadoApp>, id: String) -> Result<PanelDto, String> {
     let m = ventana::redimensionar_para_panel(&app, &id, false).ok_or_else(|| "instancia inexistente".to_string())?;
     Ok(PanelDto { ancho: m.ancho, alto: m.alto, abierto: false, lado: m.ubicacion.lado, vertical: m.ubicacion.vertical })
+}
+
+/// El frontend mide el panel visible y pide el alto real de la ventana (sin scroll, sin recortes).
+#[tauri::command]
+pub fn ajustar_panel_alto(app: AppHandle, state: State<'_, EstadoApp>, id: String, alto: u32) -> Result<PanelDto, String> {
+    if alto == 0 {
+        return Ok(PanelDto { ancho: 0, alto: 0, abierto: false, lado: String::new(), vertical: String::new() });
+    }
+    let m = ventana::ajustar_alto_panel(&app, &id, alto).ok_or_else(|| "instancia inexistente".to_string())?;
+    Ok(PanelDto { ancho: m.ancho, alto: m.alto, abierto: true, lado: m.ubicacion.lado, vertical: m.ubicacion.vertical })
 }
 
 /// Respaldo del hit-test desde la página: `mousemove` informa el punto local.

@@ -96,6 +96,7 @@ fn main() {
             comandos::informar_runtime,
             comandos::abrir_panel,
             comandos::cerrar_panel,
+            comandos::ajustar_panel_alto,
             comandos::hit_test,
             comandos::iniciar_arrastre,
             comandos::soltar_arrastre,

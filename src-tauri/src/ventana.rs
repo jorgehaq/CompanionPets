@@ -24,8 +24,10 @@ const TOPE_ALTO: f64 = 0.70;
 /// Reserva del panel ⋮ (§9.2): 280 px de panel + 8 px de separación.
 pub const PANEL_ANCHO: u32 = 280;
 pub const PANEL_GAP: u32 = 8;
-/// Alto que necesita el panel ⋮ para salir completo sin scroll (incluye los 8 px de margen).
+/// Alto de partida del panel ⋮ (incluye los 8 px de margen) hasta que el frontend mida el real.
 pub const PANEL_ALTO: u32 = 522;
+/// Margen arriba + abajo que la ventana reserva al panel.
+pub const PANEL_MARGEN_ALTO: u32 = 16;
 /// Tolerancia del hit-test alrededor de la silueta (Q-07).
 const TOLERANCIA_PX: f64 = 4.0;
 /// Alfa mínimo (0–255) para considerar un píxel «cuerpo».
@@ -50,10 +52,10 @@ pub fn ancho_ventana(ancho_dibujo: u32, panel_abierto: bool) -> u32 {
     }
 }
 
-/// Alto total de la ventana: con el panel abierto, al menos `PANEL_ALTO` para que salga sin scroll.
-pub fn alto_ventana(alto_dibujo: u32, panel_abierto: bool) -> u32 {
+/// Alto total de la ventana: con el panel abierto, el que necesita el panel real (sin scroll).
+pub fn alto_ventana(alto_dibujo: u32, panel_abierto: bool, alto_panel: u32) -> u32 {
     if panel_abierto {
-        alto_dibujo.max(PANEL_ALTO)
+        alto_dibujo.max(alto_panel + PANEL_MARGEN_ALTO)
     } else {
         alto_dibujo
     }
@@ -65,24 +67,24 @@ fn y_ventana(pose_y: i32, alto_dibujo: u32, alto_total: u32) -> i32 {
 }
 
 /// Rect de ventana con el panel abierto según su lado/vertical: (ancho, alto, x, y).
-fn ventana_con_panel(pose_x: i32, pose_y: i32, ancho_dibujo: u32, alto_dibujo: u32, u: &PanelUbicacion) -> (u32, u32, i32, i32) {
+fn ventana_con_panel(pose_x: i32, pose_y: i32, ancho_dibujo: u32, alto_dibujo: u32, u: &PanelUbicacion, alto_panel: u32) -> (u32, u32, i32, i32) {
     let ancho_total = ancho_ventana(ancho_dibujo, true);
-    let alto_total = alto_ventana(alto_dibujo, true);
+    let alto_total = alto_ventana(alto_dibujo, true, alto_panel);
     let x = if u.lado == "izquierda" { pose_x - (PANEL_ANCHO + PANEL_GAP) as i32 } else { pose_x };
     let y = if u.vertical == "arriba" { y_ventana(pose_y, alto_dibujo, alto_total) } else { pose_y };
     (ancho_total, alto_total, x, y)
 }
 
 /// Dónde cae el dibujo dentro de la ventana con el panel abierto (píxeles locales).
-fn desplazamiento_dibujo(alto_dibujo: u32, u: &PanelUbicacion) -> (f64, f64) {
+fn desplazamiento_dibujo(alto_dibujo: u32, u: &PanelUbicacion, alto_panel: u32) -> (f64, f64) {
     let dx = if u.lado == "izquierda" { (PANEL_ANCHO + PANEL_GAP) as f64 } else { 0.0 };
-    let dy = if u.vertical == "arriba" { (alto_ventana(alto_dibujo, true) - alto_dibujo) as f64 } else { 0.0 };
+    let dy = if u.vertical == "arriba" { (alto_ventana(alto_dibujo, true, alto_panel) - alto_dibujo) as f64 } else { 0.0 };
     (dx, dy)
 }
 
 /// Lado y vertical del panel según el espacio libre del monitor alrededor del dibujo: primero el que
-/// cabe entero (288 px / PANEL_ALTO), si ninguno cabe el que más espacio tenga.
-fn elegir_ubicacion_panel(monitor: Option<&MonitorInfo>, pose_x: i32, pose_y: i32, ancho_dibujo: u32, alto_dibujo: u32) -> PanelUbicacion {
+/// cabe entero (288 px / alto del panel), si ninguno cabe el que más espacio tenga.
+fn elegir_ubicacion_panel(monitor: Option<&MonitorInfo>, pose_x: i32, pose_y: i32, ancho_dibujo: u32, alto_dibujo: u32, alto_panel: u32) -> PanelUbicacion {
     let Some(m) = monitor else { return PanelUbicacion::default() };
     let derecha = m.x + m.ancho as i32 - (pose_x + ancho_dibujo as i32);
     let izquierda = pose_x - m.x;
@@ -97,9 +99,9 @@ fn elegir_ubicacion_panel(monitor: Option<&MonitorInfo>, pose_x: i32, pose_y: i3
     };
     let abajo = m.y + m.alto as i32 - (pose_y + alto_dibujo as i32);
     let arriba = pose_y - m.y;
-    let vertical = if abajo >= PANEL_ALTO as i32 {
+    let vertical = if abajo >= (alto_panel + PANEL_MARGEN_ALTO) as i32 {
         "abajo"
-    } else if arriba >= PANEL_ALTO as i32 {
+    } else if arriba >= (alto_panel + PANEL_MARGEN_ALTO) as i32 {
         "arriba"
     } else if abajo >= arriba {
         "abajo"
@@ -252,8 +254,9 @@ pub fn aplicar_instancia(app: &AppHandle, inst: &Instancia, pack: &PackValido) {
     let estado = app.try_state::<EstadoApp>();
     let abierto = estado.as_ref().map(|e| e.panel_abierto(&inst.id)).unwrap_or(false);
     let ubic = estado.as_ref().and_then(|e| e.ubicacion_panel(&inst.id)).unwrap_or_default();
+    let alto_panel = estado.as_ref().and_then(|e| e.alto_panel(&inst.id)).unwrap_or(PANEL_ALTO);
     let (ancho_v, alto_v, x_v, y_v) = if abierto {
-        ventana_con_panel(pose.x, pose.y, ancho, alto, &ubic)
+        ventana_con_panel(pose.x, pose.y, ancho, alto, &ubic, alto_panel)
     } else {
         (ancho, alto, pose.x, pose.y)
     };
@@ -295,15 +298,39 @@ pub fn redimensionar_para_panel(app: &AppHandle, id: &str, abierto: bool) -> Opt
         return Some(MedidaPanel { ancho, alto, ubicacion });
     }
     let monitor = monitores.iter().find(|m| m.nombre == pose.monitor).or_else(|| monitores.first());
-    let ubicacion = elegir_ubicacion_panel(monitor, pose.x, pose.y, ancho, alto);
+    let alto_panel = estado.alto_panel(id).unwrap_or(PANEL_ALTO);
+    let ubicacion = elegir_ubicacion_panel(monitor, pose.x, pose.y, ancho, alto, alto_panel);
     if let Some(ventana) = app.get_webview_window(&etiqueta_ventana(id)) {
-        let (ancho_v, alto_v, x_v, y_v) = ventana_con_panel(pose.x, pose.y, ancho, alto, &ubicacion);
+        let (ancho_v, alto_v, x_v, y_v) = ventana_con_panel(pose.x, pose.y, ancho, alto, &ubicacion, alto_panel);
         let _ = ventana.set_size(PhysicalSize::new(ancho_v, alto_v));
         let _ = ventana.set_position(PhysicalPosition::new(x_v, y_v));
         let _ = ventana.set_ignore_cursor_events(false);
     }
     estado.marcar_panel(id, true);
     estado.marcar_ubicacion_panel(id, ubicacion.clone());
+    Some(MedidaPanel { ancho, alto, ubicacion })
+}
+
+/// Guarda el alto real del panel medido por el frontend y rehace la ventana con él.
+pub fn ajustar_alto_panel(app: &AppHandle, id: &str, alto_panel: u32) -> Option<MedidaPanel> {
+    let estado = app.try_state::<EstadoApp>()?;
+    if !estado.panel_abierto(id) {
+        return None;
+    }
+    let inst = estado.almacen.config().instancias.into_iter().find(|i| i.id == id)?;
+    let pack = estado.catalogo.validos.iter().find(|p| p.id == inst.personaje)?;
+    let monitores = monitores_de(app);
+    let alto_util = instancias::alto_util_de(&inst.monitor, &monitores);
+    let (ancho, alto) = rect_para(&inst, pack, alto_util);
+    let pose = instancias::pose_efectiva(&inst, &monitores, ancho as i32, alto as i32);
+    let alto_medido = alto_panel.max(1);
+    let ubicacion = estado.ubicacion_panel(id).unwrap_or_default();
+    estado.marcar_alto_panel(id, alto_medido);
+    if let Some(ventana) = app.get_webview_window(&etiqueta_ventana(id)) {
+        let (ancho_v, alto_v, x_v, y_v) = ventana_con_panel(pose.x, pose.y, ancho, alto, &ubicacion, alto_medido);
+        let _ = ventana.set_size(PhysicalSize::new(ancho_v, alto_v));
+        let _ = ventana.set_position(PhysicalPosition::new(x_v, y_v));
+    }
     Some(MedidaPanel { ancho, alto, ubicacion })
 }
 
@@ -317,16 +344,18 @@ pub fn aplicar_hit_test(estado: &EstadoApp, app: &AppHandle, id: &str, x: f64, y
     let (ancho_dibujo, alto_dibujo) = rect_para(inst, pack, alto_util);
     let interactivo = if estado.panel_abierto(id) {
         let u = estado.ubicacion_panel(id).unwrap_or_default();
+        let alto_panel = estado.alto_panel(id).unwrap_or(PANEL_ALTO);
         let ancho_total = ancho_ventana(ancho_dibujo, true);
-        let alto_total = alto_ventana(alto_dibujo, true);
-        let (dx, dy) = desplazamiento_dibujo(alto_dibujo, &u);
+        let alto_total = alto_ventana(alto_dibujo, true, alto_panel);
+        let (dx, dy) = desplazamiento_dibujo(alto_dibujo, &u, alto_panel);
         let en_x = if u.lado == "izquierda" {
             x >= 0.0 && x <= (PANEL_ANCHO + PANEL_GAP) as f64
         } else {
             x >= ancho_dibujo as f64 && x <= ancho_total as f64
         };
-        let y0 = if u.vertical == "arriba" { alto_total.saturating_sub(PANEL_ALTO) } else { 0 } as f64;
-        let y1 = y0 + PANEL_ALTO.min(alto_total) as f64;
+        let alto_real = alto_panel + PANEL_MARGEN_ALTO;
+        let y0 = if u.vertical == "arriba" { alto_total.saturating_sub(alto_real) } else { 0 } as f64;
+        let y1 = y0 + alto_real.min(alto_total) as f64;
         let en_panel = en_x && y >= y0 && y <= y1;
         let en_dibujo = match estado.mascaras.lock().ok().and_then(|m| m.get(id).cloned()) {
             Some(mascara) => mascara.es_cuerpo(x - dx, y - dy, ancho_dibujo, alto_dibujo),
@@ -465,7 +494,11 @@ pub fn rects_runtime(app: &AppHandle, id: &str) -> Option<(crate::runtime::RectR
         alto: (tam.height as f64 / escala).round() as u32,
     };
     let (dx, dy) = if estado.panel_abierto(id) {
-        desplazamiento_dibujo(alto_dibujo, &estado.ubicacion_panel(id).unwrap_or_default())
+        desplazamiento_dibujo(
+            alto_dibujo,
+            &estado.ubicacion_panel(id).unwrap_or_default(),
+            estado.alto_panel(id).unwrap_or(PANEL_ALTO),
+        )
     } else {
         (0.0, 0.0)
     };
