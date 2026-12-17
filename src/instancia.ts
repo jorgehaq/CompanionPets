@@ -1,7 +1,7 @@
 // Gestos del cuerpo de la mascota (ficha 001, CA-001-5/6): clic corto abre el ⋮; moverse arrastra.
 // El arrastre lo mueve el cascarón (`iniciar_arrastre` → sonda); al soltar se persiste x/y/monitor con `set_posicion`.
 
-import type { Instancia } from "./tipos";
+import type { Instancia, PanelDto } from "./tipos";
 
 export const UMBRAL_CLIC_PX = 4;
 export const UMBRAL_CLIC_MS = 250;
@@ -14,8 +14,8 @@ export interface PoseVentana {
 
 /** Lo que `instancia.ts` necesita del cascarón; en modo demo se sustituye por una versión local. */
 export interface PuenteInstancia {
-  abrirPanel(): Promise<void>;
-  cerrarPanel(): Promise<void>;
+  abrirPanel(): Promise<PanelDto | null>;
+  cerrarPanel(): Promise<PanelDto | null>;
   setPosicion(x: number, y: number, monitor: string): Promise<Instancia>;
   iniciarArrastre(): Promise<void>;
   soltarArrastre(): Promise<void>;
@@ -121,8 +121,8 @@ export function conectarGesto(
 /** Puente local para el modo demo en navegador (sin Tauri). */
 export function puenteDemo(inst: Instancia): PuenteInstancia {
   return {
-    abrirPanel: async () => {},
-    cerrarPanel: async () => {},
+    abrirPanel: async () => null,
+    cerrarPanel: async () => null,
     setPosicion: async (x, y, monitor) => ({ ...inst, x, y, monitor }),
     iniciarArrastre: async () => {},
     soltarArrastre: async () => {},

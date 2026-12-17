@@ -80,3 +80,12 @@ export interface EstadoCascaron {
   packs_descartados: PackDescartado[];
   avisos: string[];
 }
+
+/** Respuesta de `abrir_panel`/`cerrar_panel`: rect del dibujo y dónde quedó el panel. */
+export interface PanelDto {
+  ancho: number;
+  alto: number;
+  abierto: boolean;
+  lado: "derecha" | "izquierda";
+  vertical: "abajo" | "arriba";
+}

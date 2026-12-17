@@ -28,12 +28,27 @@ pub struct TamanoDto {
     pub proporcion_alto: f64,
 }
 
-/// Respuesta de `abrir_panel`/`cerrar_panel`: rect del dibujo vigente.
+/// Dónde quedó el panel respecto del dibujo: `lado` = "derecha"|"izquierda", `vertical` = "abajo"|"arriba".
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct PanelUbicacion {
+    pub lado: String,
+    pub vertical: String,
+}
+
+impl Default for PanelUbicacion {
+    fn default() -> Self {
+        PanelUbicacion { lado: "derecha".to_string(), vertical: "abajo".to_string() }
+    }
+}
+
+/// Respuesta de `abrir_panel`/`cerrar_panel`: rect del dibujo vigente y ubicación del panel.
 #[derive(Debug, Clone, Serialize)]
 pub struct PanelDto {
     pub ancho: u32,
     pub alto: u32,
     pub abierto: bool,
+    pub lado: String,
+    pub vertical: String,
 }
 
 pub struct EstadoApp {
@@ -42,6 +57,8 @@ pub struct EstadoApp {
     pub avisos: Mutex<Vec<String>>,
     pub mascaras: Mutex<HashMap<String, Arc<Mascara>>>,
     paneles: Mutex<HashSet<String>>,
+    /// Lado/vertical del panel abierto por instancia (los usa el hit-test y el cierre).
+    ubicaciones: Mutex<HashMap<String, PanelUbicacion>>,
     /// Offset cursor–ventana de cada mascota mientras se arrastra: el cascarón mueve la ventana.
     arrastres: Mutex<HashMap<String, (f64, f64)>>,
     saliendo: Mutex<bool>,
@@ -55,6 +72,7 @@ impl EstadoApp {
             avisos: Mutex::new(avisos),
             mascaras: Mutex::new(ventana::mapa_vacio()),
             paneles: Mutex::new(HashSet::new()),
+            ubicaciones: Mutex::new(HashMap::new()),
             arrastres: Mutex::new(HashMap::new()),
             saliendo: Mutex::new(false),
         }
@@ -87,6 +105,21 @@ impl EstadoApp {
             } else {
                 p.remove(id);
             }
+        }
+        if !abierto {
+            if let Ok(mut u) = self.ubicaciones.lock() {
+                u.remove(id);
+            }
+        }
+    }
+
+    pub fn ubicacion_panel(&self, id: &str) -> Option<PanelUbicacion> {
+        self.ubicaciones.lock().ok().and_then(|u| u.get(id).cloned())
+    }
+
+    pub fn marcar_ubicacion_panel(&self, id: &str, ubicacion: PanelUbicacion) {
+        if let Ok(mut u) = self.ubicaciones.lock() {
+            u.insert(id.to_string(), ubicacion);
         }
     }
 
@@ -320,14 +353,14 @@ pub fn set_posicion(app: AppHandle, state: State<'_, EstadoApp>, id: String, x: 
 
 #[tauri::command]
 pub fn abrir_panel(app: AppHandle, state: State<'_, EstadoApp>, id: String) -> Result<PanelDto, String> {
-    let (ancho, alto) = ventana::redimensionar_para_panel(&app, &id, true).ok_or_else(|| "instancia inexistente".to_string())?;
-    Ok(PanelDto { ancho, alto, abierto: true })
+    let m = ventana::redimensionar_para_panel(&app, &id, true).ok_or_else(|| "instancia inexistente".to_string())?;
+    Ok(PanelDto { ancho: m.ancho, alto: m.alto, abierto: true, lado: m.ubicacion.lado, vertical: m.ubicacion.vertical })
 }
 
 #[tauri::command]
 pub fn cerrar_panel(app: AppHandle, state: State<'_, EstadoApp>, id: String) -> Result<PanelDto, String> {
-    let (ancho, alto) = ventana::redimensionar_para_panel(&app, &id, false).ok_or_else(|| "instancia inexistente".to_string())?;
-    Ok(PanelDto { ancho, alto, abierto: false })
+    let m = ventana::redimensionar_para_panel(&app, &id, false).ok_or_else(|| "instancia inexistente".to_string())?;
+    Ok(PanelDto { ancho: m.ancho, alto: m.alto, abierto: false, lado: m.ubicacion.lado, vertical: m.ubicacion.vertical })
 }
 
 /// Respaldo del hit-test desde la página: `mousemove` informa el punto local.

@@ -14,7 +14,8 @@ body {
   height: 100%;
 }
 
-/* En Tauri la ventana es el dibujo (abajo) más, si el panel está abierto, el panel arriba a la derecha. */
+/* En Tauri la ventana es el dibujo más, si el panel está abierto, el panel al lado elegido por el
+   cascarón (`data-panel-lado`/`data-panel-vertical`, que fijan dónde cae el dibujo dentro). */
 .ventana-instancia {
   position: relative;
   width: 100%;
@@ -24,11 +25,45 @@ body {
   justify-content: flex-start;
 }
 
+/* El panel llena el alto de la ventana; el scroll queda solo como último recurso en pantallas muy bajas. */
 .ventana-instancia .panel {
   position: fixed;
-  top: 8px;
-  right: 8px;
   max-height: calc(100vh - 16px);
+}
+
+/* Panel a la derecha: dibujo pegado a la izquierda. */
+.ventana-instancia[data-panel-lado="derecha"] .panel {
+  right: 8px;
+  left: auto;
+}
+
+.ventana-instancia[data-panel-lado="izquierda"] .panel {
+  left: 8px;
+  right: auto;
+}
+
+.ventana-instancia[data-panel-lado="izquierda"] {
+  justify-content: flex-end;
+}
+
+/* Panel abajo: dibujo arriba (por defecto ya está anclado abajo). */
+.ventana-instancia[data-panel-vertical="abajo"] {
+  align-items: flex-start;
+}
+
+/* Panel arriba: el dibujo queda anclado al borde inferior de la ventana. */
+.ventana-instancia[data-panel-vertical="arriba"] {
+  align-items: flex-end;
+}
+
+.ventana-instancia[data-panel-vertical="arriba"] .panel {
+  top: auto;
+  bottom: 8px;
+}
+
+.ventana-instancia[data-panel-vertical="abajo"] .panel {
+  top: 8px;
+  bottom: auto;
 }
 
 /* --- Modo demo (navegador): una franja de escritorio simbólica --- */

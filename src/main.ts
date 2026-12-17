@@ -5,7 +5,7 @@ import { crearRegistroEventos } from "./eventos";
 import { conectarGesto, puenteDemo, type PuenteInstancia } from "./instancia";
 import { conectarHitTest } from "./hit-test";
 import { crearPanel, type PuentePanel } from "./panel";
-import type { EstadoCascaron, Instancia, PackManifest, Ritmo } from "./tipos";
+import type { EstadoCascaron, Instancia, PackManifest, PanelDto, Ritmo } from "./tipos";
 
 interface VentanaTauri {
   __TAURI_INTERNALS__?: unknown;
@@ -54,9 +54,11 @@ function nombreVisible(inst: Instancia, pack: PackManifest): string {
   return inst.nombre ?? pack.nombre;
 }
 
-/** Píxeles del dibujo: en Tauri el alto del dibujo ES el de la ventana; en demo, 1080 simbólicos. */
-function medidasSprite(inst: Instancia, pack: PackManifest): { ancho: number; alto: number } {
+/** Píxeles del dibujo: en Tauri el alto del dibujo es el de la ventana, salvo con el panel abierto,
+ *  que la ventana crece para el panel y el dibujo mantiene su medida propia (la del DTO). */
+function medidasSprite(inst: Instancia, pack: PackManifest, dibujo: PanelDto | null): { ancho: number; alto: number } {
   const ratio = pack.tamano_nativo_px.base / pack.tamano_nativo_px.alto;
+  if (esTauri && dibujo) return { ancho: dibujo.ancho, alto: dibujo.alto };
   const alto = esTauri
     ? window.innerHeight
     : Math.round(Math.min(inst.proporcion_alto * ALTO_UTIL_DEMO, TOPE_ALTO * ALTO_UTIL_DEMO));
@@ -106,8 +108,11 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
   mascota.appendChild(cuerpo);
   raiz.appendChild(mascota);
 
+  // Medida del dibujo que devuelve `abrir_panel` mientras el panel está abierto (null cerrado).
+  let dibujoPanel: PanelDto | null = null;
+
   const ajustarDibujo = (): void => {
-    const { ancho, alto } = medidasSprite(actual, pack);
+    const { ancho, alto } = medidasSprite(actual, pack, dibujoPanel);
     sprite.style.setProperty("--ancho-pose", `${ancho}px`);
     sprite.style.setProperty("--alto-pose", `${alto}px`);
     sprite.style.width = `${ancho}px`;
@@ -162,7 +167,7 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
       motor.cambiarPersonaje(pack);
     } else {
       ajustarDibujo();
-      const { ancho, alto } = medidasSprite(actual, pack);
+      const { ancho, alto } = medidasSprite(actual, pack, dibujoPanel);
       motor.setTamano(ancho, alto);
     }
     motor.setRitmo(actual.ritmo);
@@ -181,12 +186,34 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
     }
   };
 
+  const aplicarPanel = (dto: PanelDto): void => {
+    if (dto.abierto) {
+      dibujoPanel = dto;
+      raiz.setAttribute("data-panel-lado", dto.lado);
+      raiz.setAttribute("data-panel-vertical", dto.vertical);
+    } else {
+      dibujoPanel = null;
+      raiz.removeAttribute("data-panel-lado");
+      raiz.removeAttribute("data-panel-vertical");
+    }
+    ajustarDibujo();
+    motor.setTamano(dto.ancho, dto.alto);
+  };
+
   const puentes: { instancia: PuenteInstancia; panel: PuentePanel } = !esTauri
     ? { instancia: puenteDemo(actual), panel: puentePanelDemo(actual) }
     : {
         instancia: {
-          abrirPanel: async () => void (await invocar("abrir_panel", { id: actual.id })),
-          cerrarPanel: async () => void (await invocar("cerrar_panel", { id: actual.id })),
+          abrirPanel: async () => {
+            const dto = await invocar<PanelDto>("abrir_panel", { id: actual.id });
+            aplicarPanel(dto);
+            return dto;
+          },
+          cerrarPanel: async () => {
+            const dto = await invocar<PanelDto>("cerrar_panel", { id: actual.id });
+            aplicarPanel(dto);
+            return dto;
+          },
           setPosicion: async (x, y, monitor) => invocar<Instancia>("set_posicion", { id: actual.id, x, y, monitor }),
           iniciarArrastre: async () => void (await invocar("iniciar_arrastre", { id: actual.id })),
           soltarArrastre: async () => void (await invocar("soltar_arrastre", { id: actual.id })),
@@ -217,7 +244,11 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
     packs,
     urlMiniatura: (p) => urlPack(p, p.miniatura ?? accionBase(p).sprite),
     puente: puentes.panel,
-    alAplicar,
+    alAplicar: (nueva) => {
+      alAplicar(nueva);
+      // Con el panel abierto, el cascarón pudo cambiar el tamaño; refresca su medida del dibujo.
+      if (esTauri && dibujoPanel) void puentes.instancia.abrirPanel().catch(() => {});
+    },
     alQuitar,
     alCambiar: () => publicarRuntime(),
     alCerrar: () => {
@@ -236,7 +267,8 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
     else abrirPanel();
   });
 
-  conectarGesto(cuerpo, puentes.instancia, abrirPanel);
+  // `conectarGesto` ya llama al puente al hacer clic; aquí solo se pinta el panel.
+  conectarGesto(cuerpo, puentes.instancia, () => panel.abrir());
   const consulta = esTauri ? (x: number, y: number) => invocar<boolean>("hit_test", { id: actual.id, x, y }) : null;
   conectarHitTest(cuerpo, consulta);
 
