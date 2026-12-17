@@ -24,8 +24,15 @@ async function etiquetaVentana(): Promise<string> {
   return getCurrentWindow().label;
 }
 
-function idDeEtiqueta(etiqueta: string): string | null {
-  return etiqueta.startsWith("mascota-") ? etiqueta.slice("mascota-".length) : null;
+interface EtiquetaResuelta {
+  tipo: "mascota" | "panel";
+  id: string;
+}
+
+function idDeEtiqueta(etiqueta: string): EtiquetaResuelta | null {
+  if (etiqueta.startsWith("mascota-")) return { tipo: "mascota", id: etiqueta.slice("mascota-".length) };
+  if (etiqueta.startsWith("panel-")) return { tipo: "panel", id: etiqueta.slice("panel-".length) };
+  return null; // `principal` y cualquier otra ventana no pintan nada
 }
 
 async function invocar<T>(comando: string, args?: Record<string, unknown>): Promise<T> {
@@ -88,6 +95,21 @@ interface Montaje {
   cuerpo: HTMLElement;
 }
 
+function puentePanelTauri(id: string): PuentePanel {
+  return {
+    setNombre: (nombre) => invocar<Instancia>("set_nombre", { id, nombre }),
+    setPersonaje: (personaje) => invocar<Instancia>("set_personaje", { id, personaje }),
+    // El cascarón declara `rename_all = "snake_case"`: el argumento viaja como `tamano_cm`.
+    setTamanoCm: (tamano_cm) =>
+      invocar<{ tamano_cm: number; proporcion_alto: number }>("set_tamano_cm", { id, tamano_cm }),
+    setRitmo: (ritmo: Ritmo) => invocar<Instancia>("set_ritmo", { id, ritmo }),
+    setOpacidad: (opacidad) => invocar<Instancia>("set_opacidad", { id, opacidad }),
+    setSiempreEncima: (encima) => invocar<Instancia>("set_siempre_encima", { id, encima }),
+    quitar: async () => void (await invocar("quitar_instancia", { id })),
+  };
+}
+
+/** Ventana `mascota-{id}`: solo el dibujo; el panel vive en su propia ventana (`panel-{id}`). */
 async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackManifest[]): Promise<Montaje> {
   let actual = instInicial;
   let pack = packDe(actual.personaje, packs);
@@ -108,11 +130,8 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
   mascota.appendChild(cuerpo);
   raiz.appendChild(mascota);
 
-  // Medida del dibujo que devuelve `abrir_panel` mientras el panel está abierto (null cerrado).
-  let dibujoPanel: PanelDto | null = null;
-
   const ajustarDibujo = (): void => {
-    const { ancho, alto } = medidasSprite(actual, pack, dibujoPanel);
+    const { ancho, alto } = medidasSprite(actual, pack, null);
     sprite.style.setProperty("--ancho-pose", `${ancho}px`);
     sprite.style.setProperty("--alto-pose", `${alto}px`);
     sprite.style.width = `${ancho}px`;
@@ -130,19 +149,18 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
     publicarPronto = window.setTimeout(() => {
       publicarPronto = null;
       const est = motor.estado();
-      const panelEst = panel?.estado();
       void invocar("informar_runtime", {
         id: actual.id,
         datos: {
           accion_actual: est.accionActual,
           eventos: registro.contadores(),
           respiracion: est.respiracion,
-          panel: panelEst ? { abierto: panelEst.abierto, controles: panelEst.controles } : null,
+          panel: null,
           rect_ventana: null,
           rect_dibujo: null,
           // Opacidad aplicada de verdad (computed style): el sprite la lleva, el panel siempre 1,0.
           opacidad_sprite: parseFloat(getComputedStyle(sprite).opacity) || 1,
-          opacidad_panel: panel ? parseFloat(getComputedStyle(panel.elemento).opacity) || 1 : 1,
+          opacidad_panel: 1,
         },
       }).catch(() => {});
     }, 150);
@@ -167,7 +185,7 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
       motor.cambiarPersonaje(pack);
     } else {
       ajustarDibujo();
-      const { ancho, alto } = medidasSprite(actual, pack, dibujoPanel);
+      const { ancho, alto } = medidasSprite(actual, pack, null);
       motor.setTamano(ancho, alto);
     }
     motor.setRitmo(actual.ritmo);
@@ -186,107 +204,36 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
     }
   };
 
-  const aplicarPanel = (dto: PanelDto): void => {
-    if (dto.abierto) {
-      dibujoPanel = dto;
-      raiz.setAttribute("data-panel-lado", dto.lado);
-      raiz.setAttribute("data-panel-vertical", dto.vertical);
-    } else {
-      dibujoPanel = null;
-      raiz.removeAttribute("data-panel-lado");
-      raiz.removeAttribute("data-panel-vertical");
-    }
-    ajustarDibujo();
-    motor.setTamano(dto.ancho, dto.alto);
+  // El panel es otra ventana: el muñeco solo pide alternarlo y nunca cambia de tamaño ni de sitio.
+  const alternarPanel = (): void => {
+    void invocar<PanelDto>("alternar_panel", { id: actual.id }).catch(() => {});
   };
 
-  type PuenteInstanciaConPanel = PuenteInstancia & { ajustarPanelAlto(alto: number): Promise<void> };
-  const puentes: { instancia: PuenteInstanciaConPanel; panel: PuentePanel } = !esTauri
-    ? { instancia: { ...puenteDemo(actual), ajustarPanelAlto: async () => {} }, panel: puentePanelDemo(actual) }
-    : {
-        instancia: {
-          abrirPanel: async () => {
-            const dto = await invocar<PanelDto>("abrir_panel", { id: actual.id });
-            aplicarPanel(dto);
-            return dto;
-          },
-          cerrarPanel: async () => {
-            const dto = await invocar<PanelDto>("cerrar_panel", { id: actual.id });
-            aplicarPanel(dto);
-            return dto;
-          },
-          ajustarPanelAlto: async (alto) => {
-            await invocar<PanelDto>("ajustar_panel_alto", { id: actual.id, alto });
-          },
-          setPosicion: async (x, y, monitor) => invocar<Instancia>("set_posicion", { id: actual.id, x, y, monitor }),
-          iniciarArrastre: async () => void (await invocar("iniciar_arrastre", { id: actual.id })),
-          soltarArrastre: async () => void (await invocar("soltar_arrastre", { id: actual.id })),
-          poseActual: async () => {
-            const { getCurrentWindow, currentMonitor } = await import("@tauri-apps/api/window");
-            const ventana = getCurrentWindow();
-            const pos = await ventana.outerPosition();
-            const escala = await ventana.scaleFactor();
-            const monitor = await currentMonitor();
-            return { x: Math.round(pos.x / escala), y: Math.round(pos.y / escala), monitor: monitor?.name ?? "" };
-          },
+  const puenteInstancia: PuenteInstancia = esTauri
+    ? {
+        abrirPanel: () => invocar<PanelDto>("alternar_panel", { id: actual.id }),
+        cerrarPanel: () => invocar<PanelDto>("alternar_panel", { id: actual.id }),
+        setPosicion: async (x, y, monitor) => invocar<Instancia>("set_posicion", { id: actual.id, x, y, monitor }),
+        iniciarArrastre: async () => void (await invocar("iniciar_arrastre", { id: actual.id })),
+        soltarArrastre: async () => void (await invocar("soltar_arrastre", { id: actual.id })),
+        poseActual: async () => {
+          const { getCurrentWindow, currentMonitor } = await import("@tauri-apps/api/window");
+          const ventana = getCurrentWindow();
+          const pos = await ventana.outerPosition();
+          const escala = await ventana.scaleFactor();
+          const monitor = await currentMonitor();
+          return { x: Math.round(pos.x / escala), y: Math.round(pos.y / escala), monitor: monitor?.name ?? "" };
         },
-        panel: {
-          setNombre: (nombre) => invocar<Instancia>("set_nombre", { id: actual.id, nombre }),
-          setPersonaje: (personaje) => invocar<Instancia>("set_personaje", { id: actual.id, personaje }),
-          // El cascarón declara `rename_all = "snake_case"`: el argumento viaja como `tamano_cm`.
-          setTamanoCm: (tamano_cm) =>
-            invocar<{ tamano_cm: number; proporcion_alto: number }>("set_tamano_cm", { id: actual.id, tamano_cm }),
-          setRitmo: (ritmo: Ritmo) => invocar<Instancia>("set_ritmo", { id: actual.id, ritmo }),
-          setOpacidad: (opacidad) => invocar<Instancia>("set_opacidad", { id: actual.id, opacidad }),
-          setSiempreEncima: (encima) => invocar<Instancia>("set_siempre_encima", { id: actual.id, encima }),
-          quitar: async () => void (await invocar("quitar_instancia", { id: actual.id })),
-        },
-      };
+      }
+    : puenteDemo(actual);
 
-  // El alto real del panel visible fija el de la ventana: así no hay scroll ni recorte.
-  const medirPanel = (): void => {
-    if (!esTauri || !panel || !panel.estaAbierto()) return;
-    const alto = Math.round(panel.elemento.getBoundingClientRect().height);
-    if (alto > 0) void puentes.instancia.ajustarPanelAlto(alto).catch(() => {});
-  };
-
-  const panel: ReturnType<typeof crearPanel> = crearPanel(mascota, {
-    instancia: actual,
-    packs,
-    urlMiniatura: (p) => urlPack(p, p.miniatura ?? accionBase(p).sprite),
-    puente: puentes.panel,
-    alAplicar: (nueva) => {
-      alAplicar(nueva);
-      // Con el panel abierto, el cascarón pudo cambiar el tamaño; refresca su medida del dibujo.
-      if (esTauri && dibujoPanel) medirPanel();
-    },
-    alQuitar,
-    alCambiar: () => publicarRuntime(),
-    alCerrar: () => {
-      cuerpo.focus();
-      void puentes.instancia.cerrarPanel().catch(() => {});
-    },
-    alMedir: medirPanel,
-  });
-
-  const abrirPanel = (): void => {
-    // Oculto → medir alto real → el cascarón decide ubicación y redimensiona una vez → mostrar.
-    panel.abrir({ oculto: true });
-    const alto = Math.max(1, Math.round(panel.elemento.getBoundingClientRect().height));
-    void (async () => {
-      await puentes.instancia.abrirPanel();
-      await puentes.instancia.ajustarPanelAlto(alto);
-      panel.mostrar();
-    })().catch(() => {});
-  };
+  // `conectarGesto` llama al puente al hacer clic (alterna el panel); en demo el panel aún no existe.
+  let alClicPanel: () => void = () => {};
+  conectarGesto(cuerpo, puenteInstancia, () => alClicPanel());
   cuerpo.addEventListener("contextmenu", (ev) => {
     ev.preventDefault();
-    if (panel.estaAbierto()) panel.cerrar();
-    else abrirPanel();
+    if (esTauri) alternarPanel();
   });
-
-  // `conectarGesto` ya llama al puente al hacer clic; aquí solo se pinta el panel.
-  conectarGesto(cuerpo, puentes.instancia, () => panel.abrir());
   const consulta = esTauri ? (x: number, y: number) => invocar<boolean>("hit_test", { id: actual.id, x, y }) : null;
   conectarHitTest(cuerpo, consulta);
 
@@ -297,7 +244,75 @@ async function montar(raiz: HTMLElement, instInicial: Instancia, packs: PackMani
   }
 
   publicarRuntime();
+
+  if (esTauri) return { motor, cuerpo };
+
+  // --- Modo demo (navegador): el panel sigue montado inline, sin cascarón ---
+  const panel: ReturnType<typeof crearPanel> = crearPanel(mascota, {
+    instancia: actual,
+    packs,
+    urlMiniatura: (p) => urlPack(p, p.miniatura ?? accionBase(p).sprite),
+    puente: puentePanelDemo(actual),
+    alAplicar,
+    alQuitar,
+    alCambiar: () => publicarRuntime(),
+    alCerrar: () => cuerpo.focus(),
+  });
+  alClicPanel = () => panel.abrir();
+  cuerpo.addEventListener("contextmenu", (ev) => {
+    ev.preventDefault();
+    if (panel.estaAbierto()) panel.cerrar();
+    else panel.abrir();
+  });
   return { motor, cuerpo };
+}
+
+/** Ventana `panel-{id}`: monta el panel como único contenido y ajusta a su ventana al tamaño real. */
+function iniciarPanelSuelto(id: string, estado: EstadoCascaron): void {
+  const app = document.getElementById("app");
+  if (!app) return;
+  app.replaceChildren();
+
+  const host = document.createElement("div");
+  host.className = "ventana-panel";
+  app.appendChild(host);
+
+  const inst = estado.config.instancias.find((i) => i.id === id);
+  if (!inst) {
+    const vacio = document.createElement("p");
+    vacio.className = "panel-nota";
+    vacio.textContent = "Sin mascotas: añade una desde la bandeja.";
+    host.appendChild(vacio);
+    return;
+  }
+
+  const packs = estado.packs_validos;
+  let cerrado = false;
+  const medir = (): void => {
+    if (cerrado) return;
+    const r = panel.elemento.getBoundingClientRect();
+    const ancho = Math.round(r.width);
+    const alto = Math.round(r.height);
+    if (ancho > 0 && alto > 0) {
+      void invocar<PanelDto>("ajustar_panel_alto", { id, ancho, alto }).catch(() => {});
+    }
+  };
+
+  const panel: ReturnType<typeof crearPanel> = crearPanel(host, {
+    instancia: inst,
+    packs,
+    urlMiniatura: (p) => urlPack(p, p.miniatura ?? accionBase(p).sprite),
+    puente: puentePanelTauri(id),
+    alAplicar: () => {},
+    alQuitar: () => {},
+    alCambiar: () => {},
+    alCerrar: () => {
+      cerrado = true;
+      void invocar("cerrar_panel", { id }).catch(() => {});
+    },
+    alMedir: medir,
+  });
+  panel.abrir();
 }
 
 async function pintar(estado: EstadoCascaron, etiqueta: string): Promise<void> {
@@ -306,13 +321,18 @@ async function pintar(estado: EstadoCascaron, etiqueta: string): Promise<void> {
   if (!app) return;
   app.replaceChildren();
 
+  const resuelta = idDeEtiqueta(etiqueta);
+  if (esTauri && resuelta?.tipo === "panel") {
+    iniciarPanelSuelto(resuelta.id, estado);
+    return;
+  }
+
   const raiz = document.createElement("div");
   raiz.className = esTauri ? "ventana-instancia" : "demo-escritorio";
   app.appendChild(raiz);
 
-  const id = idDeEtiqueta(etiqueta);
   // Cada ventana es UNA instancia (D19): se busca la suya; en demo, la primera.
-  const inst = id ? estado.config.instancias.find((i) => i.id === id) : estado.config.instancias[0];
+  const inst = resuelta ? estado.config.instancias.find((i) => i.id === resuelta.id) : estado.config.instancias[0];
   if (!inst) {
     const vacio = document.createElement("p");
     vacio.className = "panel-nota";
