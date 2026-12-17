@@ -7,7 +7,7 @@ param(
     "pixel", "rect", "posiciones", "ram", "red", "foco", "zorder", "alpha", "alto",
     "contraste", "instancias", "eventos", "respiracion", "sprites", "validar-packs",
     "packs", "descartes", "catalogo", "panel", "bandeja", "clic-fondo", "clic-cuerpo",
-    "arrastre", "clic-vs-arrastre", "cpu"
+    "arrastre", "clic-vs-arrastre", "cpu", "panel-cerca", "tamano-sprite"
   )]
   [string]$Que,
   [string]$Ventana = "CompanionPets",
@@ -238,6 +238,61 @@ function Arrastrar-En([int]$x, [int]$y, [int]$dx, [int]$dy, [int]$pasos = 24) {
   Esperar 60
   [CpWin32]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
   Esperar 200
+}
+
+function Clic-Derecho-En([int]$x, [int]$y) {
+  [void][CpWin32]::SetCursorPos($x, $y)
+  Esperar 30
+  [CpWin32]::mouse_event(0x0008, 0, 0, 0, [UIntPtr]::Zero)   # RIGHTDOWN
+  Esperar 40
+  [CpWin32]::mouse_event(0x0010, 0, 0, 0, [UIntPtr]::Zero)   # RIGHTUP
+}
+
+function Titulo-De-Panel([string]$idInst) {
+  # `ventana.rs` titula el panel `CompanionPets · panel · <id>`.
+  return "CompanionPets · panel · $idInst"
+}
+
+function Asegurar-Panel-Abierto($inst, $rt) {
+  # Deja el panel abierto con clic derecho en el centro del rect del dibujo; $true si terminó abierto.
+  if (Panel-Abierto $rt $inst.id) { return $true }
+  $hwnd = Ventana-De-Instancia $inst.id
+  if ($hwnd -eq [IntPtr]::Zero) { return $false }
+  $r = Rect-De $hwnd
+  $pto = Punto-Cuerpo $inst $rt $inst.id
+  if ($null -ne $pto) { Clic-Derecho-En $pto.x $pto.y; Esperar 700 }
+  if (Panel-Abierto (Leer-Runtime) $inst.id) { return $true }
+  # Respaldo: centro del rect (el cuerpo suele ocupar el centro).
+  Clic-Derecho-En ($r.x + [int]($r.ancho / 2)) ($r.y + [int]($r.alto / 2))
+  Esperar 700
+  return (Panel-Abierto (Leer-Runtime) $inst.id)
+}
+
+function Esperar-Ventana-Panel([string]$idInst, [int]$msMax = 3000) {
+  $espera = 0
+  while ($espera -le $msMax) {
+    $h = Ventana-De-Titulo (Titulo-De-Panel $idInst)
+    if ($h -ne [IntPtr]::Zero) { return $h }
+    Esperar 100
+    $espera += 100
+  }
+  return [IntPtr]::Zero
+}
+
+function Preset-Cm($hwndPanel, [int]$cm) {
+  # Botón preset del panel (`panel-ui.ts`, texto "5 cm"/"10 cm"/"20 cm") vía UI Automation.
+  try {
+    Add-Type -AssemblyName UIAutomationClient
+    Add-Type -AssemblyName UIAutomationTypes
+    $raizPanel = [System.Windows.Automation.AutomationElement]::FromHandle($hwndPanel)
+    $cond = New-Object System.Windows.Automation.PropertyCondition(
+      [System.Windows.Automation.AutomationElement]::NameProperty, "$cm cm")
+    $el = $raizPanel.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+    if ($null -eq $el) { return $false }
+    $pat = $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+    $pat.Invoke()
+    return $true
+  } catch { return $false }
 }
 
 function Panel-Abierto($rt, [string]$idInst) {
@@ -894,6 +949,74 @@ if ($Que -eq "red") {
   }
   Write-Output ("red: muestras={0} conexiones salientes={1} ({2}) durante {3} min" -f $muestras, $vistas.Count, (($vistas.Keys | Sort-Object) -join ", "), $min)
   if ($vistas.Count -eq 0) { Write-Output "cero conexiones: OK"; exit 0 } else { exit 1 }
+}
+
+if ($Que -eq "panel-cerca") {
+  $cfg = Leer-Config
+  if ($null -eq $cfg) { Write-Output "panel-cerca: no existe $rutaConfig"; exit 1 }
+  $inst = Instancia-Del-Config "" $Instancia
+  if ($null -eq $inst) { Write-Output "instancia inexistente: $Instancia"; exit 1 }
+  $rt = Leer-Runtime
+  if (-not (Asegurar-Panel-Abierto $inst $rt)) {
+    Write-Output "manual: no se pudo abrir el panel de $($inst.id) con clic derecho (app cerrada o hit-test no responde)"
+    exit 1
+  }
+  $hwndPanel = Esperar-Ventana-Panel $inst.id
+  $hwndMascota = Ventana-De-Instancia $inst.id
+  if ($hwndPanel -eq [IntPtr]::Zero -or $hwndMascota -eq [IntPtr]::Zero) {
+    Write-Output "manual: ventana del panel o de la mascota no visible (panel=$hwndPanel mascota=$hwndMascota)"
+    exit 1
+  }
+  # Ambos rects en píxeles físicos: `runtime.json` los da lógicos y en escalas >100 % no cuadran.
+  $rDib = Rect-De $hwndMascota
+  $rPan = Rect-De $hwndPanel
+  # Distancia horizontal y vertical entre los bordes (0 o negativa = se solapan en ese eje).
+  $huecoH = [math]::Max(0, [math]::Max($rPan.x - ($rDib.x + $rDib.ancho), $rDib.x - ($rPan.x + $rPan.ancho)))
+  $huecoV = [math]::Max(0, [math]::Max($rPan.y - ($rDib.y + $rDib.alto), $rDib.y - ($rPan.y + $rPan.alto)))
+  $sep = [math]::Max($huecoH, $huecoV)
+  $pegado = ($sep -le 8)
+  Write-Output ("panel-cerca instancia={0} dibujo=({1},{2},{3},{4}) panel=({5},{6},{7},{8}) hueco_h={9} hueco_v={10} separacion={11}px" -f `
+    $inst.id, $rDib.x, $rDib.y, $rDib.ancho, $rDib.alto, $rPan.x, $rPan.y, $rPan.ancho, $rPan.alto, $huecoH, $huecoV, $sep)
+  if ($pegado) { Write-Output "CERCA: <= 8 px del borde del dibujo"; exit 0 }
+  Write-Output "LEJOS: separacion $sep px (> 8 px)"; exit 1
+}
+
+if ($Que -eq "tamano-sprite") {
+  $cfg = Leer-Config
+  if ($null -eq $cfg) { Write-Output "tamano-sprite: no existe $rutaConfig"; exit 1 }
+  $inst = Instancia-Del-Config "" $Instancia
+  if ($null -eq $inst) { Write-Output "instancia inexistente: $Instancia"; exit 1 }
+  $rt = Leer-Runtime
+  if (-not (Asegurar-Panel-Abierto $inst $rt)) {
+    Write-Output "manual: no se pudo abrir el panel de $($inst.id); no hay botones de tamaño que pulsar"
+    exit 1
+  }
+  $hwndPanel = Esperar-Ventana-Panel $inst.id
+  if ($hwndPanel -eq [IntPtr]::Zero) { Write-Output "manual: ventana del panel no visible"; exit 1 }
+  $hwndMascota = Ventana-De-Instancia $inst.id
+  if ($hwndMascota -eq [IntPtr]::Zero) { Write-Output "manual: ventana de la mascota no visible"; exit 1 }
+  $medidas = @{}
+  $fallosAutom = 0
+  foreach ($cm in @(10, 5, 20)) {
+    if (-not (Preset-Cm $hwndPanel $cm)) {
+      Write-Output "manual: no se encontró el botón preset '$cm cm' por UI Automation; mide a mano rect de $($inst.id) y el PNG"
+      exit 1
+    }
+    Esperar 800
+    $r = Rect-De $hwndMascota
+    $medidas[$cm] = $r
+    Write-Output ("tamano-sprite cm={0} rect_ventana=({1},{2},{3},{4}) alto={4}px" -f $cm, $r.x, $r.y, $r.ancho, $r.alto)
+  }
+  $alto10 = [double]$medidas[10].alto
+  $alto5 = [double]$medidas[5].alto
+  $alto20 = [double]$medidas[20].alto
+  # 5 cm -> mitad de 10 cm; 20 cm -> doble de 10 cm (tope 70 % del alto útil ya recortado por `rect_para`).
+  $ok5 = ([math]::Abs($alto5 - ($alto10 / 2.0)) -le 4.0)
+  $ok20 = ([math]::Abs($alto20 - ($alto10 * 2.0)) -le 4.0)
+  Write-Output ("ratio5_vs10={0:N2} ratio20_vs10={1:N2}" -f ($alto5 / $alto10), ($alto20 / $alto10))
+  Write-Output "manual: el PNG re-renderizado dentro de la ventana (--alto-pose del sprite) no se lee desde PowerShell; se comprueba con captura de pantalla"
+  if ($ok5 -and $ok20) { Write-Output "PROPORCIONAL: 5=medio, 20=doble"; exit 0 }
+  Write-Output "NO PROPORCIONAL: 5->$alto5 px (esperado $($alto10/2)), 20->$alto20 px (esperado $($alto10*2))"; exit 1
 }
 
 Write-Output "rama desconocida: $Que"
