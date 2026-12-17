@@ -216,6 +216,35 @@ fn registrar_mascara(app: &AppHandle, id: &str, pack: &PackValido) {
     }
 }
 
+/// Mueve y redimensiona en una sola llamada: `set_size` + `set_position` de Tauri son dos
+/// mensajes a Windows y el usuario ve la ventana brincar entre uno y otro.
+#[cfg(windows)]
+fn aplicar_rect(ventana: &WebviewWindow, x: i32, y: i32, ancho: u32, alto: u32) {
+    if let Ok(h) = ventana.hwnd() {
+        use windows::Win32::UI::WindowsAndMessaging::{SetWindowPos, SWP_NOACTIVATE, SWP_NOZORDER};
+        unsafe { let _ = SetWindowPos(h, None, x, y, ancho as i32, alto as i32, SWP_NOZORDER | SWP_NOACTIVATE); }
+    }
+}
+
+#[cfg(not(windows))]
+fn aplicar_rect(ventana: &WebviewWindow, x: i32, y: i32, ancho: u32, alto: u32) {
+    let _ = ventana.set_size(PhysicalSize::new(ancho, alto));
+    let _ = ventana.set_position(PhysicalPosition::new(x, y));
+}
+
+/// Fuera de Windows el error de lectura se tolera y se aplica igual; en Windows solo se
+/// salta el redraw si la ventana ya está exactamente en ese rect (opacidad o nombre no brincan).
+#[cfg(windows)]
+fn rect_ya_aplicado(ventana: &WebviewWindow, x: i32, y: i32, ancho: u32, alto: u32) -> bool {
+    let (Ok(pos), Ok(tam)) = (ventana.outer_position(), ventana.inner_size()) else { return false };
+    pos.x == x && pos.y == y && tam.width == ancho && tam.height == alto
+}
+
+#[cfg(not(windows))]
+fn rect_ya_aplicado(_ventana: &WebviewWindow, _x: i32, _y: i32, _ancho: u32, _alto: u32) -> bool {
+    false
+}
+
 /// Crea la ventana de la instancia: transparente, sin decoración ni sombra, encima y fuera de la barra.
 pub fn crear_ventana(app: &AppHandle, inst: &Instancia, pack: &PackValido) -> tauri::Result<WebviewWindow> {
     let monitores = monitores_de(app);
@@ -234,8 +263,7 @@ pub fn crear_ventana(app: &AppHandle, inst: &Instancia, pack: &PackValido) -> ta
         .focused(false)
         .visible(false)
         .build()?;
-    let _ = ventana.set_size(PhysicalSize::new(ancho, alto));
-    let _ = ventana.set_position(PhysicalPosition::new(pose.x, pose.y));
+    aplicar_rect(&ventana, pose.x, pose.y, ancho, alto);
     // La opacidad va solo sobre la capa del sprite (`--opacidad-mascota`); el panel es opaco (RF-021).
     let _ = ventana.set_ignore_cursor_events(false);
     let _ = ventana.show();
@@ -260,8 +288,9 @@ pub fn aplicar_instancia(app: &AppHandle, inst: &Instancia, pack: &PackValido) {
     } else {
         (ancho, alto, pose.x, pose.y)
     };
-    let _ = ventana.set_size(PhysicalSize::new(ancho_v, alto_v));
-    let _ = ventana.set_position(PhysicalPosition::new(x_v, y_v));
+    if !rect_ya_aplicado(&ventana, x_v, y_v, ancho_v, alto_v) {
+        aplicar_rect(&ventana, x_v, y_v, ancho_v, alto_v);
+    }
     let _ = ventana.set_always_on_top(inst.siempre_encima);
     registrar_mascara(app, &inst.id, pack);
 }
@@ -306,8 +335,7 @@ pub fn cerrar_para_panel(app: &AppHandle, id: &str) -> Option<MedidaPanel> {
     let pose = instancias::pose_efectiva(&inst, &monitores, ancho as i32, alto as i32);
     let ubicacion = estado.ubicacion_panel(id).unwrap_or_default();
     if let Some(ventana) = app.get_webview_window(&etiqueta_ventana(id)) {
-        let _ = ventana.set_size(PhysicalSize::new(ancho, alto));
-        let _ = ventana.set_position(PhysicalPosition::new(pose.x, pose.y));
+        aplicar_rect(ventana, pose.x, pose.y, ancho, alto);
         let _ = ventana.set_ignore_cursor_events(false);
     }
     estado.marcar_panel(id, false);
@@ -335,8 +363,7 @@ pub fn ajustar_alto_panel(app: &AppHandle, id: &str, alto_panel: u32) -> Option<
     estado.marcar_alto_panel(id, alto_medido);
     if let Some(ventana) = app.get_webview_window(&etiqueta_ventana(id)) {
         let (ancho_v, alto_v, x_v, y_v) = ventana_con_panel(pose.x, pose.y, ancho, alto, &ubicacion, alto_medido);
-        let _ = ventana.set_size(PhysicalSize::new(ancho_v, alto_v));
-        let _ = ventana.set_position(PhysicalPosition::new(x_v, y_v));
+        aplicar_rect(ventana, x_v, y_v, ancho_v, alto_v);
     }
     Some(MedidaPanel { ancho, alto, ubicacion })
 }

@@ -26,6 +26,8 @@ packs-core = { path = "crates/packs-core" }
 [target.'cfg(windows)'.dependencies]
 # Entrada `Run` de HKCU para «Arrancar con Windows» (RF-028, Q-03).
 winreg = "0.56"
+# SetWindowPos atómico (mover + redimensionar en un frame); misma versión que ya trae Tauri.
+windows = { version = "0.62", default-features = false, features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
 
 [workspace]
 members = ["crates/packs-core"]
