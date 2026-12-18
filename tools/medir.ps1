@@ -1060,6 +1060,14 @@ if ($Que -eq "panel-lado") {
     Write-Output "FALLA: cabia a la derecha (hueco_der $huecoDer) y el panel no esta a la derecha con <= 8 px"; exit 1
   }
   if ($aIzquierda) { Write-Output "LADO OK: izquierda (sin hueco a la derecha), separacion $huecoIzq px"; exit 0 }
+  # No cabe completo en ninguno de los dos lados: debe quedar en el lado con mas espacio del area de trabajo.
+  if ($null -ne $wa) {
+    $espDer = $wa.Right - $bordeDer
+    $espIzq = $bordeIzq - $wa.Left
+    if ($espDer -ge $espIzq -and $aDerecha) { Write-Output "LADO OK: derecha (lado con mas espacio), separacion $huecoDer px"; exit 0 }
+    if ($espIzq -gt $espDer -and $aIzquierda) { Write-Output "LADO OK: izquierda (lado con mas espacio), separacion $huecoIzq px"; exit 0 }
+    Write-Output "FALLA: no cabe en ningun lado (esp_der=$espDer esp_izq=$espIzq) y el panel no esta en el mayor a <= 8 px (hueco_der=$huecoDer hueco_izq=$huecoIzq)"; exit 1
+  }
   Write-Output "manual: no cabe a la derecha y el panel no esta a la izquierda a <= 8 px (hueco_der=$huecoDer hueco_izq=$huecoIzq)"; exit 1
 }
 

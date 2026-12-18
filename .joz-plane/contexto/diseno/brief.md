@@ -32,8 +32,7 @@ Cuatro tamaños, el cuerpo de 13 px y el título de sección de 15 px; la jerarq
 
 - El fondo del documento es **transparente**; solo el sprite pinta píxeles (PNG con alfa).
 - El rect de la ventana es el del dibujo escalado; el ⋮ vive en la esquina superior derecha del personaje.
-- El panel ⋮ mide **280 px** de ancho, fondo `--fondo`, borde superior `--borde`, radios 8 px; se abre a la
-  derecha del personaje (el cascarón crece la ventana para contenerlo, no lo recorta).
+- El panel ⋮ mide **280 px** de ancho, fondo `--fondo`, borde superior `--borde`, radios 8 px; **Ubicación del panel**: al lado derecho si hay hueco; si no al izquierdo; centrado en altura con el dibujo; nunca en esquina ni encima un lado y debajo otro; acotado al área de trabajo del monitor.
 - Densidad: 12 px de padding en el panel, 8 px entre controles, 4 px dentro de cada fila. Sin scroll a 100 %.
 
 ## Estados (obligatorios en todo componente)

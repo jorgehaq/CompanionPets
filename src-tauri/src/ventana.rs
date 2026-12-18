@@ -43,7 +43,9 @@ pub fn rect_para(inst: &Instancia, pack: &PackValido, alto_util_px: u32) -> (u32
     (ancho.round() as u32, alto.round() as u32)
 }
 
-/// Posición de la ventana del panel junto al dibujo: lado horizontal y vertical según `ubic`.
+/// Posición de la ventana del panel junto al dibujo: al lado horizontal según `ubic` y centrado
+/// en altura con el dibujo: y = pose_y + (alto_dibujo - alto_ventana_panel) / 2, acotado al área
+/// de trabajo del monitor (si el panel es más alto que el monitor queda en `m.y`).
 /// El margen de 8 px entre dibujo y panel vive dentro de la ventana del panel (padding).
 pub fn ubicacion_panel_ventana(
     pose_x: i32,
@@ -53,19 +55,43 @@ pub fn ubicacion_panel_ventana(
     ubic: &PanelUbicacion,
     ancho_ventana_panel: u32,
     alto_ventana_panel: u32,
+    monitor: Option<&MonitorInfo>,
 ) -> (i32, i32) {
     let x = if ubic.lado == "izquierda" {
         pose_x - ancho_ventana_panel as i32
     } else {
         pose_x + ancho_dibujo as i32
     };
-    let y = if ubic.vertical == "arriba" {
-        // El panel queda pegado por el borde del dibujo: arriba o abajo, no flotando sobre él.
-        pose_y - alto_ventana_panel as i32
-    } else {
-        pose_y + alto_dibujo as i32
+    let alto_win = alto_ventana_panel as i32;
+    // y = pose_y + (alto_dibujo - alto_ventana_panel) / 2, acotado al área de trabajo del monitor.
+    let y_centro = pose_y + (alto_dibujo as i32 - alto_ventana_panel as i32) / 2;
+    let y = match monitor {
+        Some(m) => {
+            let max_y = m.y + m.alto as i32 - alto_win;
+            if max_y < m.y { m.y } else { y_centro.clamp(m.y, max_y) }
+        }
+        None => y_centro,
     };
     (x, y)
+}
+
+/// Monitor que contiene ahora el centro del dibujo; respaldo: su nombre guardado y el primario.
+fn monitor_de_punto<'a>(
+    monitores: &'a [MonitorInfo],
+    centro_x: i32,
+    centro_y: i32,
+    nombre_respaldo: &str,
+) -> Option<&'a MonitorInfo> {
+    monitores
+        .iter()
+        .find(|m| {
+            centro_x >= m.x
+                && centro_x < m.x + m.ancho as i32
+                && centro_y >= m.y
+                && centro_y < m.y + m.alto as i32
+        })
+        .or_else(|| monitores.iter().find(|m| m.nombre == nombre_respaldo))
+        .or_else(|| monitores.first())
 }
 
 /// Único sitio que coloca la ventana `panel-{id}` junto al dibujo (al abrir y al medir).
@@ -78,14 +104,15 @@ fn colocar_panel(
     ubic: &PanelUbicacion,
     ancho_win: u32,
     alto_win: u32,
+    monitor: Option<&MonitorInfo>,
 ) -> (i32, i32) {
-    let (x, y) = ubicacion_panel_ventana(pose_x, pose_y, ancho_dibujo, alto_dibujo, ubic, ancho_win, alto_win);
+    let (x, y) = ubicacion_panel_ventana(pose_x, pose_y, ancho_dibujo, alto_dibujo, ubic, ancho_win, alto_win, monitor);
     aplicar_rect(win_panel, x, y, ancho_win, alto_win);
     (x, y)
 }
 
-/// Lado y vertical del panel según el espacio libre del monitor alrededor del dibujo: primero el que
-/// cabe entero (288 px / alto del panel), si ninguno cabe el que más espacio tenga.
+/// Lado del panel según el hueco horizontal del monitor; `vertical` queda informativo (el panel
+/// ya no se coloca arriba/abajo del dibujo: va al lado y centrado en altura).
 fn elegir_ubicacion_panel(monitor: Option<&MonitorInfo>, pose_x: i32, pose_y: i32, ancho_dibujo: u32, alto_dibujo: u32, alto_panel: u32) -> PanelUbicacion {
     let Some(m) = monitor else { return PanelUbicacion::default() };
     let derecha = m.x + m.ancho as i32 - (pose_x + ancho_dibujo as i32);
@@ -323,11 +350,11 @@ pub fn aplicar_instancia(app: &AppHandle, inst: &Instancia, pack: &PackValido) {
                 // El panel vivo se re-ancla con la pose nueva; el muñeco no se toca.
                 let ancho_win = estado.ancho_panel(&inst.id).unwrap_or(PANEL_ANCHO) + PANEL_MARGEN_ALTO;
                 let alto_win = estado.alto_panel(&inst.id).unwrap_or(PANEL_ALTO) + PANEL_MARGEN_ALTO;
-                let monitor = monitores.iter().find(|m| m.nombre == pose.monitor).or_else(|| monitores.first());
+                let monitor = monitor_de_punto(&monitores, x_final + ancho as i32 / 2, y_final + alto as i32 / 2, &pose.monitor);
                 let alto_panel = estado.alto_panel(&inst.id).unwrap_or(PANEL_ALTO);
                 let ubic = elegir_ubicacion_panel(monitor, x_final, y_final, ancho, alto, alto_panel);
                 estado.marcar_ubicacion_panel(&inst.id, ubic.clone());
-                let _ = colocar_panel(&win_panel, x_final, y_final, ancho, alto, &ubic, ancho_win, alto_win);
+                let _ = colocar_panel(&win_panel, x_final, y_final, ancho, alto, &ubic, ancho_win, alto_win, monitor);
             }
         }
     }
@@ -353,7 +380,7 @@ pub fn decidir_ubicacion_panel(app: &AppHandle, id: &str) -> Option<MedidaPanel>
     let alto_util = instancias::alto_util_de(&inst.monitor, &monitores);
     let (ancho, alto) = rect_para(&inst, pack, alto_util);
     let pose = instancias::pose_efectiva(&inst, &monitores, ancho as i32, alto as i32);
-    let monitor = monitores.iter().find(|m| m.nombre == pose.monitor).or_else(|| monitores.first());
+    let monitor = monitor_de_punto(&monitores, pose.x + ancho as i32 / 2, pose.y + alto as i32 / 2, &pose.monitor);
     let alto_panel = estado.alto_panel(id).unwrap_or(PANEL_ALTO);
     let ubicacion = elegir_ubicacion_panel(monitor, pose.x, pose.y, ancho, alto, alto_panel);
     estado.marcar_panel(id, true);
@@ -372,6 +399,7 @@ pub fn crear_o_mostrar_panel(app: &AppHandle, id: &str) -> Option<WebviewWindow>
     let (ancho_dibujo, alto_dibujo) = rect_para(&inst, pack, alto_util);
     let pose = instancias::pose_efectiva(&inst, &monitores, ancho_dibujo as i32, alto_dibujo as i32);
     let ubic = estado.ubicacion_panel(id).unwrap_or_default();
+    let monitor = monitor_de_punto(&monitores, pose.x + ancho_dibujo as i32 / 2, pose.y + alto_dibujo as i32 / 2, &pose.monitor);
     let ancho_win = estado.ancho_panel(id).unwrap_or(PANEL_ANCHO) + PANEL_MARGEN_ALTO;
     let alto_win = estado.alto_panel(id).unwrap_or(PANEL_ALTO) + PANEL_MARGEN_ALTO;
     let etiqueta = etiqueta_panel(id);
@@ -409,7 +437,7 @@ pub fn crear_o_mostrar_panel(app: &AppHandle, id: &str) -> Option<WebviewWindow>
             }
         }
     };
-    let (x, y) = colocar_panel(&ventana, pose.x, pose.y, ancho_dibujo, alto_dibujo, &ubic, ancho_win, alto_win);
+    let (x, y) = colocar_panel(&ventana, pose.x, pose.y, ancho_dibujo, alto_dibujo, &ubic, ancho_win, alto_win, monitor);
     log::info!("[panel] crear_o_mostrar_panel id={id} aplicar_rect x={x} y={y} w={ancho_win} h={alto_win}");
     let _ = ventana.set_always_on_top(inst.siempre_encima);
     if existente {
@@ -456,15 +484,18 @@ pub fn ajustar_alto_panel(app: &AppHandle, id: &str, ancho: u32, alto: u32) -> O
     let alto_util = instancias::alto_util_de(&inst.monitor, &monitores);
     let (ancho_dibujo, alto_dibujo) = rect_para(&inst, pack, alto_util);
     let pose = instancias::pose_efectiva(&inst, &monitores, ancho_dibujo as i32, alto_dibujo as i32);
-    let ubicacion = estado.ubicacion_panel(id).unwrap_or_default();
+    let monitor = monitor_de_punto(&monitores, pose.x + ancho_dibujo as i32 / 2, pose.y + alto_dibujo as i32 / 2, &pose.monitor);
     let ancho_medido = ancho.max(1);
     let alto_medido = alto.max(1);
+    // Recalcula con el alto nuevo: el y centrado depende del alto real recién medido.
+    let ubicacion = elegir_ubicacion_panel(monitor, pose.x, pose.y, ancho_dibujo, alto_dibujo, alto_medido);
+    estado.marcar_ubicacion_panel(id, ubicacion.clone());
     estado.marcar_ancho_panel(id, ancho_medido);
     estado.marcar_alto_panel(id, alto_medido);
     if let Some(win_panel) = app.get_webview_window(&etiqueta_panel(id)) {
         let ancho_win = ancho_medido + PANEL_MARGEN_ALTO;
         let alto_win = alto_medido + PANEL_MARGEN_ALTO;
-        let _ = colocar_panel(&win_panel, pose.x, pose.y, ancho_dibujo, alto_dibujo, &ubicacion, ancho_win, alto_win);
+        let _ = colocar_panel(&win_panel, pose.x, pose.y, ancho_dibujo, alto_dibujo, &ubicacion, ancho_win, alto_win, monitor);
         let show_ok = win_panel.show().is_ok();
         log::info!("[panel] ajustar_alto_panel id={id} show is_ok={show_ok}");
         let _ = win_panel.set_focus();
