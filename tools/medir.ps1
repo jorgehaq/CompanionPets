@@ -7,7 +7,7 @@ param(
     "pixel", "rect", "posiciones", "ram", "red", "foco", "zorder", "alpha", "alto",
     "contraste", "instancias", "eventos", "respiracion", "sprites", "validar-packs",
     "packs", "descartes", "catalogo", "panel", "bandeja", "clic-fondo", "clic-cuerpo",
-    "arrastre", "clic-vs-arrastre", "cpu", "panel-cerca", "tamano-sprite"
+    "arrastre", "clic-vs-arrastre", "cpu", "panel-cerca", "tamano-sprite", "panel-lado", "panel-centro"
   )]
   [string]$Que,
   [string]$Ventana = "CompanionPets",
@@ -1017,6 +1017,80 @@ if ($Que -eq "tamano-sprite") {
   Write-Output "manual: el PNG re-renderizado dentro de la ventana (--alto-pose del sprite) no se lee desde PowerShell; se comprueba con captura de pantalla"
   if ($ok5 -and $ok20) { Write-Output "PROPORCIONAL: 5=medio, 20=doble"; exit 0 }
   Write-Output "NO PROPORCIONAL: 5->$alto5 px (esperado $($alto10/2)), 20->$alto20 px (esperado $($alto10*2))"; exit 1
+}
+
+function Area-Trabajo-De($hwnd) {
+  # Área de trabajo del monitor que contiene la ventana, en las mismas unidades que GetWindowRect.
+  try {
+    $pantalla = [System.Windows.Forms.Screen]::FromHandle($hwnd)
+    return $pantalla.WorkingArea
+  } catch { return $null }
+}
+
+if ($Que -eq "panel-lado") {
+  $cfg = Leer-Config
+  if ($null -eq $cfg) { Write-Output "panel-lado: no existe $rutaConfig"; exit 1 }
+  $inst = Instancia-Del-Config "" $Instancia
+  if ($null -eq $inst) { Write-Output "instancia inexistente: $Instancia"; exit 1 }
+  $rt = Leer-Runtime
+  if (-not (Asegurar-Panel-Abierto $inst $rt)) {
+    Write-Output "manual: no se pudo abrir el panel de $($inst.id) (app cerrada o hit-test no responde)"; exit 1
+  }
+  $hwndPanel = Esperar-Ventana-Panel $inst.id
+  $hwndMascota = Ventana-De-Instancia $inst.id
+  if ($hwndPanel -eq [IntPtr]::Zero -or $hwndMascota -eq [IntPtr]::Zero) {
+    Write-Output "manual: ventana del panel o de la mascota no visible (panel=$hwndPanel mascota=$hwndMascota)"; exit 1
+  }
+  $rDib = Rect-De $hwndMascota
+  $rPan = Rect-De $hwndPanel
+  $wa = Area-Trabajo-De $hwndMascota
+  $bordeDer = $rDib.x + $rDib.ancho
+  $bordeIzq = $rDib.x
+  $huecoDer = $rPan.x - $bordeDer
+  $huecoIzq = $bordeIzq - ($rPan.x + $rPan.ancho)
+  $hueco = 280
+  $cabeDer = if ($null -ne $wa) { ($wa.Right - $bordeDer) -ge $hueco } else { $false }
+  $aDerecha = ($huecoDer -ge 0) -and ($huecoDer -le 8)
+  $aIzquierda = ($huecoIzq -ge 0) -and ($huecoIzq -le 8)
+  Write-Output ("panel-lado instancia={0} dibujo=({1},{2},{3},{4}) panel=({5},{6},{7},{8}) hueco_der={9} hueco_izq={10} cabe_derecha={11}" -f `
+    $inst.id, $rDib.x, $rDib.y, $rDib.ancho, $rDib.alto, $rPan.x, $rPan.y, $rPan.ancho, $rPan.alto, $huecoDer, $huecoIzq, $cabeDer)
+  # Si cabe a la derecha, debe estar a la derecha; si no cabe, a la izquierda.
+  if ($cabeDer) {
+    if ($aDerecha) { Write-Output "LADO OK: derecha, separacion $huecoDer px"; exit 0 }
+    Write-Output "FALLA: cabia a la derecha (hueco_der $huecoDer) y el panel no esta a la derecha con <= 8 px"; exit 1
+  }
+  if ($aIzquierda) { Write-Output "LADO OK: izquierda (sin hueco a la derecha), separacion $huecoIzq px"; exit 0 }
+  Write-Output "manual: no cabe a la derecha y el panel no esta a la izquierda a <= 8 px (hueco_der=$huecoDer hueco_izq=$huecoIzq)"; exit 1
+}
+
+if ($Que -eq "panel-centro") {
+  $cfg = Leer-Config
+  if ($null -eq $cfg) { Write-Output "panel-centro: no existe $rutaConfig"; exit 1 }
+  $inst = Instancia-Del-Config "" $Instancia
+  if ($null -eq $inst) { Write-Output "instancia inexistente: $Instancia"; exit 1 }
+  $rt = Leer-Runtime
+  if (-not (Asegurar-Panel-Abierto $inst $rt)) {
+    Write-Output "manual: no se pudo abrir el panel de $($inst.id) (app cerrada o hit-test no responde)"; exit 1
+  }
+  $hwndPanel = Esperar-Ventana-Panel $inst.id
+  $hwndMascota = Ventana-De-Instancia $inst.id
+  if ($hwndPanel -eq [IntPtr]::Zero -or $hwndMascota -eq [IntPtr]::Zero) {
+    Write-Output "manual: ventana del panel o de la mascota no visible (panel=$hwndPanel mascota=$hwndMascota)"; exit 1
+  }
+  $rDib = Rect-De $hwndMascota
+  $rPan = Rect-De $hwndPanel
+  $wa = Area-Trabajo-De $hwndMascota
+  $cyDib = $rDib.y + ($rDib.alto / 2.0)
+  $cyPan = $rPan.y + ($rPan.alto / 2.0)
+  $dif = [math]::Abs($cyPan - $cyDib)
+  $pegadoArriba = ($null -ne $wa) -and ([math]::Abs($rPan.y - $wa.Top) -le 2)
+  $pegadoAbajo = ($null -ne $wa) -and ([math]::Abs(($rPan.y + $rPan.alto) - $wa.Bottom) -le 2)
+  $acotado = $pegadoArriba -or $pegadoAbajo
+  Write-Output ("panel-centro instancia={0} centro_dibujo_y={1:N1} centro_panel_y={2:N1} dif={3:N1}px acotado={4} (panel=({5},{6},{7},{8}))" -f `
+    $inst.id, $cyDib, $cyPan, $dif, $acotado, $rPan.x, $rPan.y, $rPan.ancho, $rPan.alto)
+  if ($dif -le 24.0) { Write-Output "CENTRO OK: dif $([math]::Round($dif,1)) px <= 24"; exit 0 }
+  if ($acotado) { Write-Output "CENTRO OK: panel acotado contra el borde del monitor ($([math]::Round($dif,1)) px)"; exit 0 }
+  Write-Output "manual: centro del panel a $([math]::Round($dif,1)) px del centro del dibujo (> 24) y sin tocar borde del monitor"; exit 1
 }
 
 Write-Output "rama desconocida: $Que"
